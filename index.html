@@ -721,7 +721,7 @@
         <div class="kpi-card">
           <span class="kpi-label">累積總量</span>
           <div class="kpi-value-row">
-            <strong id="kpi-volume" class="kpi-num teal">43,573</strong>
+            <strong id="kpi-volume" class="kpi-num teal">0</strong>
             <span class="kpi-unit">kg</span>
           </div>
         </div>
@@ -785,7 +785,6 @@
     const STORAGE_KEY = "training_spa_state_v1";
     const GAS_URL_KEY = "training_spa_gas_url_v1";
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwybJboF6YfyTZj7t5WDVW7Gsu7MW93u2zQT3AVq84mtXzXGrODsREhm04HIVlj9qt6/exec";
-    const BASE_VOLUME_KG = 43573; // 12/01 起點至 12/17 累積重訓量基準
 
     function pad2(num) {
       return String(num).padStart(2, "0");
@@ -982,7 +981,11 @@
     // 2. 指標計算與頂部儀表板更新
     // ==========================================
     function calcTotalVolume() {
-      const added = spaState.workouts.reduce((sum, item) => {
+      const total = spaState.workouts.reduce((sum, item) => {
+        const sheetVol = parseFloat(item.totalVolume);
+        if (!isNaN(sheetVol)) {
+          return sum + sheetVol;
+        }
         const w = parseFloat(item.weight);
         const r = parseFloat(item.reps);
         const s = parseFloat(item.sets);
@@ -991,7 +994,7 @@
         }
         return sum;
       }, 0);
-      return Math.round(BASE_VOLUME_KG + added);
+      return Math.round(total);
     }
 
     function getProgressColor(pct) {
