@@ -378,11 +378,103 @@
     }
 
     .exercise-row {
+      position: relative;
+      overflow: hidden;
       background-color: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-xl);
       padding: 18px;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .exercise-row > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* 由左到右跟著閃光展開的「已完成」底色層 */
+    .exercise-row::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        135deg,
+        rgba(16, 185, 129, 0.32) 0%,
+        rgba(20, 184, 166, 0.22) 60%,
+        rgba(16, 185, 129, 0.28) 100%
+      );
+      clip-path: inset(0 100% 0 0);
+      transition: clip-path 0.3s ease;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 領頭的亮光掃描光束 */
+    .exercise-row::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        100deg,
+        transparent 0%,
+        rgba(52, 211, 153, 0.12) 32%,
+        rgba(110, 231, 183, 0.55) 49%,
+        rgba(255, 255, 255, 0.48) 52%,
+        rgba(52, 211, 153, 0.15) 64%,
+        transparent 100%
+      );
+      transform: translateX(-120%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .exercise-row.is-saved::after {
+      clip-path: inset(0 0 0 0);
+    }
+
+    .exercise-row.is-flashing::after {
+      animation: colorWipe 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .exercise-row.is-flashing::before {
+      animation: sweepShine 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .exercise-row.is-flashing {
+      animation: cardIlluminate 0.72s ease-out forwards;
+    }
+
+    @keyframes colorWipe {
+      0% {
+        clip-path: inset(0 100% 0 0);
+      }
+      100% {
+        clip-path: inset(0 0 0 0);
+      }
+    }
+
+    @keyframes sweepShine {
+      0% {
+        transform: translateX(-110%);
+      }
+      100% {
+        transform: translateX(115%);
+      }
+    }
+
+    @keyframes cardIlluminate {
+      0% {
+        border-color: rgba(52, 211, 153, 0.45);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+      50% {
+        border-color: #34d399;
+        box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.65), 0 0 30px rgba(16, 185, 129, 0.42);
+      }
+      100% {
+        border-color: rgba(52, 211, 153, 0.75);
+        box-shadow: 0 0 18px rgba(16, 185, 129, 0.18);
+      }
     }
 
     .exercise-row:focus-within {
@@ -390,8 +482,13 @@
     }
 
     .exercise-row.is-saved {
-      border-color: rgba(45, 212, 191, 0.4);
-      background-color: #16242f;
+      border-color: rgba(52, 211, 153, 0.75);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.16);
+    }
+
+    .exercise-row.is-saved .metric-cell {
+      background-color: rgba(10, 26, 28, 0.72);
+      border-color: rgba(52, 211, 153, 0.25);
     }
 
     .exercise-top {
@@ -450,17 +547,17 @@
     }
 
     .exercise-row.is-saved .btn-save-one {
-      background-color: var(--accent-soft);
-      border-color: rgba(45, 212, 191, 0.45);
-      color: var(--accent-bright);
+      background-color: rgba(16, 185, 129, 0.22);
+      border-color: #34d399;
+      color: #6ee7b7;
     }
 
     /* 3 Recessed Metric Tiles */
     .exercise-metrics {
       display: grid;
-      grid-template-columns: 1fr auto 1fr auto 1fr;
-      align-items: center;
-      gap: 8px;
+      grid-template-columns: 0.85fr auto 1.25fr auto 1.25fr;
+      align-items: stretch;
+      gap: 6px;
     }
 
     .metric-cell {
@@ -470,6 +567,9 @@
       padding: 10px 8px 12px;
       text-align: center;
       cursor: text;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
       transition: border-color 0.15s ease;
     }
 
@@ -482,16 +582,54 @@
       font-size: 0.78rem;
       font-weight: 500;
       color: var(--text-sub);
-      margin-bottom: 4px;
+      margin-bottom: 8px;
       cursor: text;
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .stepper-btn {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background-color: rgba(148, 163, 184, 0.14);
+      color: var(--text-main);
+      font-size: 1.45rem;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .stepper-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-bright);
+      color: var(--accent-bright);
+    }
+
+    .stepper-btn:active {
+      transform: scale(0.92);
     }
 
     .metric-cell input {
       width: 100%;
+      min-width: 0;
       background-color: transparent;
       border: none;
       color: var(--text-main);
-      font-size: 1.45rem;
+      font-size: 1.38rem;
       font-weight: 800;
       text-align: center;
       padding: 0;
@@ -517,6 +655,8 @@
       color: var(--text-muted);
       font-size: 1rem;
       font-weight: 600;
+      display: flex;
+      align-items: center;
       user-select: none;
     }
 
@@ -675,7 +815,7 @@
       font-weight: 600;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 560px) {
       .kpi-grid {
         gap: 8px;
       }
@@ -692,8 +832,23 @@
       .exercise-row {
         padding: 14px;
       }
+      .exercise-metrics {
+        grid-template-columns: 1fr auto 1fr;
+        gap: 8px 6px;
+      }
+      .exercise-metrics .metric-weight {
+        grid-column: 1 / -1;
+      }
+      .exercise-metrics .sep-after-weight {
+        display: none;
+      }
       .metric-cell input {
-        font-size: 1.25rem;
+        font-size: 1.35rem;
+      }
+      .stepper-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 1.4rem;
       }
     }
   </style>
@@ -857,7 +1012,8 @@
         return {
           weight: found.weight ?? "",
           reps: found.reps ?? "10",
-          sets: found.sets ?? "3",
+          lastSets: found.sets ?? "0",
+          sets: "0", // 組數不追蹤上次紀錄，固定從 0 開始
           lastVol,
           hasHistory: true
         };
@@ -865,7 +1021,8 @@
       return {
         weight: "",
         reps: "10",
-        sets: "3",
+        lastSets: "0",
+        sets: "0",
         lastVol: NaN,
         hasHistory: false
       };
@@ -1050,8 +1207,11 @@
       const w = parseFloat(weightVal);
       const r = parseFloat(repsVal);
       const s = parseFloat(setsVal);
-      if (isNaN(w) || isNaN(r) || isNaN(s)) {
-        return { text: "填寫重量後自動計算本動作總量", cls: "is-empty" };
+      if (isNaN(w) || isNaN(r) || isNaN(s) || s <= 0) {
+        return {
+          text: s <= 0 ? "尚未開始（組數為 0，按 + 開始累計組數）" : "填寫重量後自動計算本動作總量",
+          cls: "is-empty"
+        };
       }
 
       const currVol = Math.round(w * r * s * 100) / 100;
@@ -1082,7 +1242,7 @@
         if (isPrimary) primaryAssigned = true;
 
         const hintText = last.hasHistory
-          ? `上次 ${escapeHtml(last.weight || "-")}kg × ${escapeHtml(last.reps)} × ${escapeHtml(last.sets)}組`
+          ? `上次 ${escapeHtml(last.weight || "-")}kg × ${escapeHtml(last.reps)} × ${escapeHtml(last.lastSets)}組`
           : "尚無紀錄";
 
         const volInfo = formatVolumeLine(last.weight, last.reps, last.sets, last.lastVol);
@@ -1099,22 +1259,30 @@
                 <span class="exercise-name">${escapeHtml(name)}</span>
                 <span class="exercise-last-hint">${hintText}</span>
               </div>
-              <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "已記錄" : "記錄"}</button>
+              <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "✓ 已完成" : "記錄"}</button>
             </div>
             <div class="exercise-metrics">
-              <div class="metric-cell" data-focus-input="ex-w-${idx}">
+              <div class="metric-cell metric-weight" data-focus-input="ex-w-${idx}">
                 <label for="ex-w-${idx}">重量 kg</label>
                 <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(last.weight)}" placeholder="—" />
               </div>
-              <span class="metric-sep">×</span>
+              <span class="metric-sep sep-after-weight">×</span>
               <div class="metric-cell" data-focus-input="ex-r-${idx}">
                 <label for="ex-r-${idx}">次數</label>
-                <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(last.reps)}" min="1" />
+                <div class="stepper-row">
+                  <button type="button" class="stepper-btn" data-step="-1" data-target="ex-r-${idx}" aria-label="減少次數">−</button>
+                  <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(last.reps)}" min="1" />
+                  <button type="button" class="stepper-btn" data-step="1" data-target="ex-r-${idx}" aria-label="增加次數">+</button>
+                </div>
               </div>
               <span class="metric-sep">×</span>
               <div class="metric-cell" data-focus-input="ex-s-${idx}">
                 <label for="ex-s-${idx}">組數</label>
-                <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="${escapeHtml(last.sets)}" min="1" />
+                <div class="stepper-row">
+                  <button type="button" class="stepper-btn" data-step="-1" data-target="ex-s-${idx}" aria-label="減少組數">−</button>
+                  <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="0" min="0" />
+                  <button type="button" class="stepper-btn" data-step="1" data-target="ex-s-${idx}" aria-label="增加組數">+</button>
+                </div>
               </div>
             </div>
             <p class="exercise-volume-line ${volInfo.cls}">${volInfo.text}</p>
@@ -1358,7 +1526,7 @@
           const reps = rowEl.querySelector(".ex-reps").value.trim();
           const sets = rowEl.querySelector(".ex-sets").value.trim();
 
-          if (!weight || !reps || !sets) {
+          if (!weight || !reps || !sets || parseFloat(sets) <= 0 || parseFloat(reps) <= 0) {
             return null;
           }
 
@@ -1373,16 +1541,28 @@
           };
         }
 
-        function markRowSaved(rowEl, record) {
+        function triggerCardFlash(rowEl) {
+          rowEl.classList.remove("is-flashing");
+          void rowEl.offsetWidth;
+          rowEl.classList.add("is-flashing");
+          setTimeout(() => {
+            rowEl.classList.remove("is-flashing");
+          }, 760);
+        }
+
+        function markRowSaved(rowEl, record, withFlash = true) {
           rowEl.classList.add("is-saved");
           rowEl.classList.remove("is-primary");
+          if (withFlash) {
+            triggerCardFlash(rowEl);
+          }
           const hintEl = rowEl.querySelector(".exercise-last-hint");
           if (hintEl) {
             hintEl.textContent = `上次 ${record.weight}kg × ${record.reps} × ${record.sets}組`;
           }
           const btnEl = rowEl.querySelector(".btn-save-one");
           if (btnEl) {
-            btnEl.textContent = "已記錄";
+            btnEl.textContent = "✓ 已完成";
           }
           const vol = parseFloat(record.weight) * parseFloat(record.reps) * parseFloat(record.sets);
           if (!isNaN(vol)) {
@@ -1415,6 +1595,29 @@
         });
 
         listEl.addEventListener("click", async (e) => {
+          const stepBtn = e.target.closest(".stepper-btn");
+          if (stepBtn) {
+            const targetInput = document.getElementById(stepBtn.dataset.target);
+            const delta = parseInt(stepBtn.dataset.step, 10) || 0;
+            if (targetInput) {
+              const minVal = targetInput.min !== "" ? parseInt(targetInput.min, 10) : 0;
+              const currVal = parseInt(targetInput.value, 10);
+              const nextVal = Math.max(minVal, (isNaN(currVal) ? minVal : currVal) + delta);
+              targetInput.value = String(nextVal);
+              const rowEl = stepBtn.closest(".exercise-row");
+              if (rowEl) {
+                updateRowVolumeLine(rowEl);
+                if (rowEl.classList.contains("is-saved")) {
+                  rowEl.classList.remove("is-saved");
+                  const btnEl = rowEl.querySelector(".btn-save-one");
+                  if (btnEl) btnEl.textContent = "記錄";
+                  refreshPrimaryHighlight();
+                }
+              }
+            }
+            return;
+          }
+
           const tile = e.target.closest(".metric-cell");
           if (tile && e.target.tagName !== "INPUT") {
             const targetId = tile.dataset.focusInput;
@@ -1428,20 +1631,21 @@
           const rowEl = btn.closest(".exercise-row");
           const record = buildRowRecord(rowEl);
           if (!record) {
-            feedbackEl.textContent = `請先填寫「${rowEl.dataset.exercise}」的重量、次數與組數`;
-            rowEl.querySelector(".ex-weight").focus();
+            feedbackEl.textContent = `請先填寫「${rowEl.dataset.exercise}」的重量，並確認次數與組數大於 0`;
             return;
           }
 
           btn.disabled = true;
           btn.textContent = "儲存中...";
+          rowEl.classList.add("is-saved");
+          triggerCardFlash(rowEl);
           spaState.workouts.unshift(record);
           persistState();
           updateDashboardKpis();
 
           const syncRes = await syncAdapter.saveWorkout(record);
           btn.disabled = false;
-          markRowSaved(rowEl, record);
+          markRowSaved(rowEl, record, false);
 
           if (syncRes.ok) {
             feedbackEl.textContent = `已同步至雲端：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組）`;
@@ -1490,9 +1694,10 @@
           submitBtn.disabled = true;
           submitBtn.textContent = "同步儲存中...";
 
-          toSave.forEach(({ rowEl, record }) => {
+          toSave.forEach(({ rowEl, record }, idx) => {
             spaState.workouts.unshift(record);
-            markRowSaved(rowEl, record);
+            markRowSaved(rowEl, record, false);
+            setTimeout(() => triggerCardFlash(rowEl), idx * 80);
           });
           persistState();
           updateDashboardKpis();
