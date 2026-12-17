@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Training SPA — 訓練與體重紀錄</title>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: #f0fdfa;
+      --border: #e2e8f0;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+    }
+
+    .spa-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px 16px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .stat-pill {
+      background-color: var(--accent-soft);
+      border: 1px solid #99f6e4;
+      color: var(--accent-hover);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-bar {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .nav-item {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-item:hover {
+      color: var(--text-main);
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .view-container {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 20px auto;
+      padding: 0 16px 36px;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card + .card {
+      margin-top: 16px;
+    }
+
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: var(--accent);
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .field-header label {
+      margin-bottom: 0;
+    }
+
+    .auto-badge {
+      font-size: 0.78rem;
+      color: var(--accent-hover);
+      background-color: var(--accent-soft);
+      border: 1px solid #99f6e4;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .exercise-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .exercise-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background-color: var(--bg-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .exercise-row.is-saved {
+      border-color: #5eead4;
+      background-color: var(--accent-soft);
+    }
+
+    .exercise-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .exercise-title-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .exercise-name {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--text-main);
+    }
+
+    .exercise-last-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .btn-save-one {
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--accent);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-save-one:hover {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .exercise-row.is-saved .btn-save-one {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .exercise-metrics {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: end;
+      gap: 6px;
+    }
+
+    .metric-cell label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .metric-cell input {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 16px;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+    }
+
+    .metric-cell input:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: var(--accent);
+    }
+
+    .metric-sep {
+      color: var(--text-muted);
+      font-weight: 600;
+      padding-bottom: 9px;
+      user-select: none;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: var(--accent);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+    }
+
+    .btn-submit:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .feedback {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--accent-hover);
+      min-height: 1.3em;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 540px;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .empty-hint {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="spa-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1 class="brand-title">Training SPA</h1>
+          <p class="brand-sub">單頁式訓練與體重紀錄介面</p>
+        </div>
+        <div class="stat-pill">
+          <span>起點後累積</span>
+          <strong id="kpi-volume">43,573 kg</strong>
+        </div>
+      </div>
+
+      <nav class="nav-bar" aria-label="主導覽">
+        <a href="#/workout" class="nav-item" data-route="/workout">重訓輸入</a>
+        <a href="#/cardio" class="nav-item" data-route="/cardio">體重／有氧</a>
+        <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
+      </nav>
+    </header>
+
+    <main id="router-view" class="view-container"></main>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 課表設定與 SPA 全域狀態
+    // ==========================================
+    const SPLITS = {
+      "胸、肩、核心": [
+        "土耳其起身",
+        "反向捲腹",
+        "平躺臥推",
+        "上斜臥推",
+        "胸飛鳥",
+        "側平舉",
+        "肩推",
+        "三頭下拉"
+      ],
+      "背、腿": [
+        "引體向上",
+        "史密斯划船",
+        "器械下拉",
+        "繩索划船",
+        "腿推",
+        "硬舉",
+        "彈力帶蟹步",
+        "彈力帶蚌式開合"
+      ]
+    };
+
+    const STORAGE_KEY = "training_spa_state_v1";
+    const BASE_VOLUME_KG = 43573; // 12/01 起點至 12/17 累積重訓量基準
+
+    function pad2(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function getTodayStr(dateObj = new Date()) {
+      return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
+    }
+
+    function getNowDateTimeLocal(dateObj = new Date()) {
+      return `${getTodayStr(dateObj)}T${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}`;
+    }
+
+    function formatDateTimeForSave(dateTimeLocalStr) {
+      if (!dateTimeLocalStr) return getNowDateTimeLocal().replace("T", " ");
+      return dateTimeLocalStr.replace("T", " ");
+    }
+
+    function getDefaultSplitByDate(dateObj = new Date()) {
+      const day = dateObj.getDay(); // 0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六
+      const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
+      if (day === 1 || day === 4) {
+        return { split: "胸、肩、核心", badge: `週${weekNames[day]}自動帶入` };
+      }
+      if (day === 2 || day === 5) {
+        return { split: "背、腿", badge: `週${weekNames[day]}自動帶入` };
+      }
+      return { split: "胸、肩、核心", badge: `週${weekNames[day]}（可手動切換）` };
+    }
+
+    function getLastExerciseValues(exerciseName) {
+      const found = spaState.workouts.find(item => item.exercise === exerciseName);
+      if (found) {
+        return {
+          weight: found.weight ?? "",
+          reps: found.reps ?? "10",
+          sets: found.sets ?? "3",
+          hasHistory: true
+        };
+      }
+      return {
+        weight: "",
+        reps: "10",
+        sets: "3",
+        hasHistory: false
+      };
+    }
+
+    function loadInitialState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (err) {
+        // 忽略儲存讀取例外，回退預設狀態
+      }
+      return {
+        workouts: [],
+        cardio: []
+      };
+    }
+
+    const spaState = loadInitialState();
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(spaState));
+      } catch (err) {
+        // 忽略儲存寫入例外
+      }
+    }
+
+    // 後端同步接口預留（等指示後再填入後端 API 呼叫）
+    const syncAdapter = {
+      async saveWorkout(record) {
+        return { ok: true, record };
+      },
+      async saveCardio(record) {
+        return { ok: true, record };
+      }
+    };
+
+    // ==========================================
+    // 2. 指標計算與共用渲染
+    // ==========================================
+    function calcTotalVolume() {
+      const added = spaState.workouts.reduce((sum, item) => {
+        const w = parseFloat(item.weight);
+        const r = parseFloat(item.reps);
+        const s = parseFloat(item.sets);
+        if (!isNaN(w) && !isNaN(r) && !isNaN(s)) {
+          return sum + w * r * s;
+        }
+        return sum;
+      }, 0);
+      return BASE_VOLUME_KG + added;
+    }
+
+    function updateTopbarKpi() {
+      const kpiEl = document.querySelector("#kpi-volume");
+      if (kpiEl) {
+        kpiEl.textContent = `${calcTotalVolume().toLocaleString()} kg`;
+      }
+    }
+
+    // ==========================================
+    // 3. SPA 視圖模板（Views）
+    // ==========================================
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderExerciseRows(splitName) {
+      const list = SPLITS[splitName] || [];
+      return list.map((name, idx) => {
+        const last = getLastExerciseValues(name);
+        const hintText = last.hasHistory
+          ? `上次：${escapeHtml(last.weight || "-")} kg / ${escapeHtml(last.reps)} 次 / ${escapeHtml(last.sets)} 組`
+          : "尚無紀錄";
+
+        return `
+          <div class="exercise-row" data-exercise="${escapeHtml(name)}" data-idx="${idx}">
+            <div class="exercise-top">
+              <div class="exercise-title-wrap">
+                <span class="exercise-name">${escapeHtml(name)}</span>
+                <span class="exercise-last-hint">${hintText}</span>
+              </div>
+              <button type="button" class="btn-save-one" data-action="save-one">記錄</button>
+            </div>
+            <div class="exercise-metrics">
+              <div class="metric-cell">
+                <label for="ex-w-${idx}">重量 (kg)</label>
+                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(last.weight)}" placeholder="kg" />
+              </div>
+              <span class="metric-sep">/</span>
+              <div class="metric-cell">
+                <label for="ex-r-${idx}">次數</label>
+                <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(last.reps)}" min="1" />
+              </div>
+              <span class="metric-sep">/</span>
+              <div class="metric-cell">
+                <label for="ex-s-${idx}">組數</label>
+                <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="${escapeHtml(last.sets)}" min="1" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderWorkoutView() {
+      const now = new Date();
+      const autoSplit = getDefaultSplitByDate(now);
+      const splitOptions = Object.keys(SPLITS)
+        .map(name => `<option value="${name}" ${name === autoSplit.split ? "selected" : ""}>${name}</option>`)
+        .join("");
+
+      return `
+        <section class="card">
+          <h2 class="section-title">重訓組數輸入</h2>
+          <form id="spa-workout-form">
+            <div class="field">
+              <label for="w-datetime">日期時間</label>
+              <input type="datetime-local" id="w-datetime" value="${getNowDateTimeLocal(now)}" required />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="w-split">課表</label>
+                <span id="w-split-badge" class="auto-badge">${autoSplit.badge}</span>
+              </div>
+              <select id="w-split">${splitOptions}</select>
+            </div>
+
+            <div class="field">
+              <label>動作列表（自動帶入上次數值，可直接修改）</label>
+              <div id="w-exercise-list" class="exercise-list">
+                ${renderExerciseRows(autoSplit.split)}
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="w-note">備註</label>
+              <input type="text" id="w-note" placeholder="如：突破 PR、熱身組..." />
+            </div>
+
+            <button type="submit" class="btn-submit">一次儲存所有已填重訓動作</button>
+            <p id="w-feedback" class="feedback"></p>
+          </form>
+        </section>
+      `;
+    }
+
+    function renderCardioView() {
+      return `
+        <section class="card">
+          <h2 class="section-title">體重與有氧輸入</h2>
+          <form id="spa-cardio-form">
+            <div class="field">
+              <label for="c-date">日期</label>
+              <input type="date" id="c-date" value="${getTodayStr()}" required />
+            </div>
+
+            <div class="field">
+              <label for="c-type">紀錄項目</label>
+              <select id="c-type">
+                <option value="晨間空腹體重">晨間空腹體重 (kg)</option>
+                <option value="單車衝刺有氧">單車衝刺有氧 (km)</option>
+                <option value="單車耐力騎乘">單車耐力騎乘 (km)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="c-value">數值（kg 或 km）</label>
+              <input type="number" step="0.01" id="c-value" placeholder="如 86.8 或 20.03" required />
+            </div>
+
+            <div class="field">
+              <label for="c-detail">時間／功率／熱量</label>
+              <input type="text" id="c-detail" placeholder="如 44:04 / 205W / 757 kcal" />
+            </div>
+
+            <div class="field">
+              <label for="c-note">備註</label>
+              <input type="text" id="c-note" placeholder="如：週一空腹未穿衣、16°C" />
+            </div>
+
+            <button type="submit" class="btn-submit">加入體重／有氧紀錄</button>
+            <p id="c-feedback" class="feedback"></p>
+          </form>
+        </section>
+      `;
+    }
+
+    function renderHistoryView() {
+      const workoutRows = spaState.workouts.length
+        ? spaState.workouts.map(w => {
+            const vol = parseFloat(w.weight) * parseFloat(w.reps) * parseFloat(w.sets);
+            const volText = !isNaN(vol) ? `${vol.toLocaleString()} kg` : "-";
+            return `
+              <tr>
+                <td>${w.date}</td>
+                <td>${w.split}</td>
+                <td>${w.exercise}</td>
+                <td>${w.weight} kg</td>
+                <td>${w.reps} × ${w.sets}</td>
+                <td>${volText}</td>
+                <td>${w.note || ""}</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="7" class="empty-hint">尚無新增的重訓紀錄（切換至「重訓輸入」即可新增）</td></tr>`;
+
+      const cardioRows = spaState.cardio.length
+        ? spaState.cardio.map(c => `
+            <tr>
+              <td>${c.date}</td>
+              <td>${c.type}</td>
+              <td>${c.value}</td>
+              <td>${c.detail || "-"}</td>
+              <td>${c.note || ""}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" class="empty-hint">尚無新增的體重或有氧紀錄</td></tr>`;
+
+      return `
+        <section class="card">
+          <h2 class="section-title">重訓紀錄明細</h2>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期時間</th>
+                  <th>課表</th>
+                  <th>動作</th>
+                  <th>重量</th>
+                  <th>次×組</th>
+                  <th>單項總量</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${workoutRows}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">體重與有氧明細</h2>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>類型</th>
+                  <th>數值</th>
+                  <th>時間／強度</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${cardioRows}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    // ==========================================
+    // 4. 事件綁定與 Hash 路由器
+    // ==========================================
+    function bindViewEvents(route) {
+      if (route === "/workout") {
+        const dateTimeEl = document.querySelector("#w-datetime");
+        const splitEl = document.querySelector("#w-split");
+        const splitBadgeEl = document.querySelector("#w-split-badge");
+        const listEl = document.querySelector("#w-exercise-list");
+        const formEl = document.querySelector("#spa-workout-form");
+        const noteEl = document.querySelector("#w-note");
+        const feedbackEl = document.querySelector("#w-feedback");
+
+        async function saveExerciseRow(rowEl) {
+          const exercise = rowEl.dataset.exercise;
+          const weight = rowEl.querySelector(".ex-weight").value.trim();
+          const reps = rowEl.querySelector(".ex-reps").value.trim();
+          const sets = rowEl.querySelector(".ex-sets").value.trim();
+
+          if (!weight || !reps || !sets) {
+            return null;
+          }
+
+          const record = {
+            date: formatDateTimeForSave(dateTimeEl.value),
+            split: splitEl.value,
+            exercise,
+            weight,
+            reps,
+            sets,
+            note: noteEl.value.trim()
+          };
+
+          spaState.workouts.unshift(record);
+          persistState();
+          updateTopbarKpi();
+          await syncAdapter.saveWorkout(record);
+
+          rowEl.classList.add("is-saved");
+          const hintEl = rowEl.querySelector(".exercise-last-hint");
+          if (hintEl) {
+            hintEl.textContent = `上次：${weight} kg / ${reps} 次 / ${sets} 組`;
+          }
+          const btnEl = rowEl.querySelector(".btn-save-one");
+          if (btnEl) {
+            btnEl.textContent = "已記錄";
+          }
+          return record;
+        }
+
+        dateTimeEl.addEventListener("change", () => {
+          if (!dateTimeEl.value) return;
+          const picked = new Date(dateTimeEl.value);
+          if (isNaN(picked.getTime())) return;
+          const autoSplit = getDefaultSplitByDate(picked);
+          splitBadgeEl.textContent = autoSplit.badge;
+          if (splitEl.value !== autoSplit.split && [1, 2, 4, 5].includes(picked.getDay())) {
+            splitEl.value = autoSplit.split;
+            listEl.innerHTML = renderExerciseRows(splitEl.value);
+          }
+        });
+
+        splitEl.addEventListener("change", () => {
+          splitBadgeEl.textContent = "手動切換";
+          listEl.innerHTML = renderExerciseRows(splitEl.value);
+        });
+
+        listEl.addEventListener("focusin", (e) => {
+          if (e.target.tagName === "INPUT") {
+            e.target.select();
+          }
+        });
+
+        listEl.addEventListener("input", (e) => {
+          const rowEl = e.target.closest(".exercise-row");
+          if (rowEl && rowEl.classList.contains("is-saved")) {
+            rowEl.classList.remove("is-saved");
+            const btnEl = rowEl.querySelector(".btn-save-one");
+            if (btnEl) btnEl.textContent = "記錄";
+          }
+        });
+
+        listEl.addEventListener("click", async (e) => {
+          const btn = e.target.closest("[data-action='save-one']");
+          if (!btn) return;
+          const rowEl = btn.closest(".exercise-row");
+          const saved = await saveExerciseRow(rowEl);
+          if (!saved) {
+            feedbackEl.textContent = `請先填寫「${rowEl.dataset.exercise}」的重量、次數與組數`;
+            rowEl.querySelector(".ex-weight").focus();
+            return;
+          }
+          feedbackEl.textContent = `已記錄：${saved.exercise}（${saved.weight} kg / ${saved.reps} 次 / ${saved.sets} 組）`;
+        });
+
+        formEl.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const rows = Array.from(listEl.querySelectorAll(".exercise-row"));
+          const savedRecords = [];
+
+          for (const rowEl of rows) {
+            if (rowEl.classList.contains("is-saved")) continue;
+            const saved = await saveExerciseRow(rowEl);
+            if (saved) savedRecords.push(saved);
+          }
+
+          if (savedRecords.length === 0) {
+            feedbackEl.textContent = "沒有待儲存的新動作（請填寫重量，或動作皆已記錄）";
+            return;
+          }
+
+          feedbackEl.textContent = `已儲存 ${savedRecords.length} 項重訓紀錄（${splitEl.value}）`;
+          noteEl.value = "";
+        });
+      }
+
+      if (route === "/cardio") {
+        const formEl = document.querySelector("#spa-cardio-form");
+        const feedbackEl = document.querySelector("#c-feedback");
+
+        formEl.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const record = {
+            date: document.querySelector("#c-date").value,
+            type: document.querySelector("#c-type").value,
+            value: document.querySelector("#c-value").value,
+            detail: document.querySelector("#c-detail").value.trim(),
+            note: document.querySelector("#c-note").value.trim()
+          };
+
+          spaState.cardio.unshift(record);
+          persistState();
+          await syncAdapter.saveCardio(record);
+
+          feedbackEl.textContent = `已記錄：${record.type}（${record.value}）`;
+          document.querySelector("#c-value").value = "";
+          document.querySelector("#c-detail").value = "";
+          document.querySelector("#c-note").value = "";
+        });
+      }
+    }
+
+    const ROUTES = {
+      "/workout": renderWorkoutView,
+      "/cardio": renderCardioView,
+      "/history": renderHistoryView
+    };
+
+    function navigate() {
+      const hash = window.location.hash.replace(/^#/, "");
+      const route = ROUTES[hash] ? hash : "/workout";
+
+      document.querySelectorAll(".nav-item").forEach(link => {
+        link.classList.toggle("active", link.dataset.route === route);
+      });
+
+      const viewContainer = document.querySelector("#router-view");
+      viewContainer.innerHTML = ROUTES[route]();
+      bindViewEvents(route);
+      updateTopbarKpi();
+    }
+
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!window.location.hash) {
+        window.location.hash = "#/workout";
+      }
+      navigate();
+    });
+  </script>
+</body>
+</html>
