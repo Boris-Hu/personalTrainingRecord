@@ -6,18 +6,26 @@
   <title>Training SPA — 訓練與體重紀錄</title>
   <style>
     :root {
-      --bg-page: #f1f5f9;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f8fafc;
-      --text-main: #0f172a;
+      --bg-page: #0c101a;
+      --bg-surface: #171f2e;
+      --bg-surface-hover: #1c2638;
+      --bg-tile: #0f1523;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
       --text-muted: #64748b;
-      --accent: #0f766e;
-      --accent-hover: #115e59;
-      --accent-soft: #f0fdfa;
-      --border: #e2e8f0;
+      --accent: #14b8a6;
+      --accent-bright: #2dd4bf;
+      --accent-hover: #0d9488;
+      --accent-soft: rgba(20, 184, 166, 0.14);
+      --pink: #f472b6;
+      --pink-soft: rgba(244, 114, 182, 0.16);
+      --danger: #f87171;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.24);
+      --radius-xl: 18px;
       --radius-lg: 14px;
-      --radius-md: 10px;
-      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --radius-md: 12px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
 
     * {
@@ -27,96 +35,81 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
       background-color: var(--bg-page);
       color: var(--text-main);
-      line-height: 1.55;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
 
     .spa-shell {
       min-height: 100vh;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
       display: flex;
       flex-direction: column;
     }
 
-    .topbar {
-      background-color: var(--bg-surface);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-
-    .topbar-inner {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 14px 16px 10px;
+    /* Header */
+    .hero-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
+      margin-bottom: 18px;
     }
 
     .brand-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+      line-height: 1.2;
     }
 
     .brand-sub {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .stat-pill {
-      background-color: var(--accent-soft);
-      border: 1px solid #99f6e4;
-      color: var(--accent-hover);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      margin-top: 4px;
+      font-size: 0.9rem;
+      color: var(--text-sub);
     }
 
     .sync-pill {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      padding: 6px 10px;
+      background-color: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border-strong);
+      color: var(--text-sub);
+      padding: 7px 14px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .sync-pill:hover {
+      border-color: var(--accent-bright);
     }
 
     .sync-pill.is-online {
-      background-color: #ecfdf5;
-      border-color: #6ee7b7;
-      color: #047857;
+      background-color: var(--accent-soft);
+      border-color: rgba(45, 212, 191, 0.35);
+      color: var(--accent-bright);
     }
 
     .sync-pill.is-error {
-      background-color: #fef2f2;
-      border-color: #fca5a5;
-      color: #b91c1c;
+      background-color: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: var(--danger);
     }
 
+    /* Collapsible Sync Panel */
     .sync-panel {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 12px 16px 14px;
-      border-top: 1px solid var(--border);
-      background-color: var(--bg-subtle);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 16px;
       display: none;
     }
 
@@ -132,22 +125,28 @@
 
     .sync-panel-row input {
       flex: 1;
-      min-width: 220px;
-      padding: 8px 10px;
+      min-width: 200px;
+      padding: 9px 12px;
       font-size: 14px;
+      color: var(--text-main);
+      background-color: var(--bg-tile);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      background-color: var(--bg-surface);
+      border-radius: 10px;
+    }
+
+    .sync-panel-row input:focus {
+      outline: none;
+      border-color: var(--accent-bright);
     }
 
     .btn-secondary {
-      padding: 8px 12px;
+      padding: 9px 14px;
       font-size: 0.86rem;
       font-weight: 600;
       color: #ffffff;
       background-color: var(--accent);
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       cursor: pointer;
       white-space: nowrap;
     }
@@ -157,43 +156,470 @@
     }
 
     .sync-msg {
-      margin-top: 6px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--text-sub);
     }
 
-    .nav-bar {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 0 16px;
+    /* KPI Summary Grid (Sticky Top) */
+    .kpi-sticky-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(12, 16, 26, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 10px 0 12px;
+      margin: -10px 0 12px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
       display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 96px;
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      font-weight: 500;
+    }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
       gap: 4px;
+      margin-top: 6px;
+    }
+
+    .kpi-num {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .kpi-num.teal {
+      color: var(--accent-bright);
+    }
+
+    .kpi-num.white {
+      color: var(--text-main);
+    }
+
+    .kpi-num.progress-color {
+      color: #f87171;
+      transition: color 0.35s ease;
+    }
+
+    .kpi-unit {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .kpi-num.teal + .kpi-unit {
+      color: var(--accent-bright);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background-color: #293548;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: #f87171;
+      border-radius: 999px;
+      transition: width 0.3s ease, background-color 0.35s ease;
+      min-width: 8px;
+    }
+
+    /* Pill Nav Bar */
+    .nav-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
       overflow-x: auto;
+      padding-bottom: 2px;
     }
 
     .nav-item {
       text-decoration: none;
-      color: var(--text-muted);
+      color: #cbd5e1;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
       font-size: 0.92rem;
       font-weight: 600;
-      padding: 10px 12px;
-      border-bottom: 2px solid transparent;
+      padding: 8px 18px;
+      border-radius: 999px;
       white-space: nowrap;
-      transition: color 0.15s ease, border-color 0.15s ease;
+      transition: all 0.15s ease;
     }
 
+    .nav-item:hover {
+      background-color: var(--bg-surface-hover);
+      color: #ffffff;
+    }
+
+    .nav-item.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Main Container & Cards */
+    .view-container {
+      flex: 1;
+      width: 100%;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card + .card {
+      margin-top: 14px;
+    }
+
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    /* Compact Session Controls (Date & Split) */
+    .session-controls {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .control-box {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .control-box label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      display: block;
+    }
+
+    .auto-badge {
+      font-size: 0.72rem;
+      color: var(--accent-bright);
+      background-color: var(--accent-soft);
+      padding: 1px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .control-box input,
+    .control-box select {
+      width: 100%;
+      background-color: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 2px 0;
+      color-scheme: dark;
+    }
+
+    .control-box input:focus,
+    .control-box select:focus {
+      outline: none;
+    }
+
+    .control-box select option {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+    }
+
+    /* Exercise Cards */
+    .exercise-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .exercise-row {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .exercise-row:focus-within {
+      border-color: rgba(45, 212, 191, 0.45);
+    }
+
+    .exercise-row.is-saved {
+      border-color: rgba(45, 212, 191, 0.4);
+      background-color: #16242f;
+    }
+
+    .exercise-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .exercise-title-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .exercise-name {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .exercise-last-hint {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+    }
+
+    .btn-save-one {
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-bright);
+      background-color: transparent;
+      border: 1px solid rgba(45, 212, 191, 0.55);
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn-save-one:hover {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .exercise-row.is-primary .btn-save-one {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .exercise-row.is-primary .btn-save-one:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .exercise-row.is-saved .btn-save-one {
+      background-color: var(--accent-soft);
+      border-color: rgba(45, 212, 191, 0.45);
+      color: var(--accent-bright);
+    }
+
+    /* 3 Recessed Metric Tiles */
+    .exercise-metrics {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .metric-cell {
+      background-color: var(--bg-tile);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: var(--radius-md);
+      padding: 10px 8px 12px;
+      text-align: center;
+      cursor: text;
+      transition: border-color 0.15s ease;
+    }
+
+    .metric-cell:focus-within {
+      border-color: var(--accent-bright);
+    }
+
+    .metric-cell label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+      cursor: text;
+    }
+
+    .metric-cell input {
+      width: 100%;
+      background-color: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 1.45rem;
+      font-weight: 800;
+      text-align: center;
+      padding: 0;
+      -moz-appearance: textfield;
+    }
+
+    .metric-cell input::-webkit-outer-spin-button,
+    .metric-cell input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .metric-cell input::placeholder {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-cell input:focus {
+      outline: none;
+    }
+
+    .metric-sep {
+      color: var(--text-muted);
+      font-size: 1rem;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .exercise-volume-line {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--accent-bright);
+    }
+
+    .exercise-volume-line.is-down {
+      color: var(--pink);
+    }
+
+    .exercise-volume-line.is-empty {
+      color: var(--text-muted);
+    }
+
+    /* Form Fields (Weight / Note) */
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .field-header label {
+      margin-bottom: 0;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-tile);
+      color: var(--text-main);
+      color-scheme: dark;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--accent-bright);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 13px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: var(--accent);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-submit:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .feedback {
+      margin-top: 10px;
+      font-size: 0.86rem;
+      color: var(--accent-bright);
+      min-height: 1.3em;
+    }
+
+    /* Filter Pills & Tables */
     .filter-bar {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .filter-pill {
       padding: 6px 14px;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 600;
-      color: var(--text-muted);
+      color: var(--text-sub);
       background-color: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: 999px;
@@ -206,237 +632,6 @@
       border-color: var(--accent);
     }
 
-    .delta-down {
-      color: #047857;
-      font-weight: 600;
-    }
-
-    .delta-up {
-      color: #b91c1c;
-      font-weight: 600;
-    }
-
-    .nav-item:hover {
-      color: var(--text-main);
-    }
-
-    .nav-item.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
-    }
-
-    .view-container {
-      flex: 1;
-      width: 100%;
-      max-width: 960px;
-      margin: 20px auto;
-      padding: 0 16px 36px;
-    }
-
-    .card {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-
-    .card + .card {
-      margin-top: 16px;
-    }
-
-    .section-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin-bottom: 14px;
-    }
-
-    .field {
-      margin-bottom: 14px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: var(--text-main);
-    }
-
-    .field input,
-    .field select {
-      width: 100%;
-      padding: 10px 12px;
-      font-size: 16px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background-color: var(--bg-surface);
-      color: var(--text-main);
-    }
-
-    .field input:focus,
-    .field select:focus {
-      outline: 2px solid rgba(15, 118, 110, 0.25);
-      border-color: var(--accent);
-    }
-
-    .field-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-
-    .field-header label {
-      margin-bottom: 0;
-    }
-
-    .auto-badge {
-      font-size: 0.78rem;
-      color: var(--accent-hover);
-      background-color: var(--accent-soft);
-      border: 1px solid #99f6e4;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .exercise-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .exercise-row {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 12px;
-      background-color: var(--bg-subtle);
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .exercise-row.is-saved {
-      border-color: #5eead4;
-      background-color: var(--accent-soft);
-    }
-
-    .exercise-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .exercise-title-wrap {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .exercise-name {
-      font-weight: 700;
-      font-size: 0.98rem;
-      color: var(--text-main);
-    }
-
-    .exercise-last-hint {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .btn-save-one {
-      padding: 6px 12px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--accent);
-      background-color: var(--bg-surface);
-      border: 1px solid var(--accent);
-      border-radius: 8px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .btn-save-one:hover {
-      background-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .exercise-row.is-saved .btn-save-one {
-      background-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .exercise-metrics {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr auto 1fr;
-      align-items: end;
-      gap: 6px;
-    }
-
-    .metric-cell label {
-      display: block;
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 3px;
-    }
-
-    .metric-cell input {
-      width: 100%;
-      padding: 8px 10px;
-      font-size: 16px;
-      text-align: center;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background-color: var(--bg-surface);
-      color: var(--text-main);
-    }
-
-    .metric-cell input:focus {
-      outline: 2px solid rgba(15, 118, 110, 0.25);
-      border-color: var(--accent);
-    }
-
-    .metric-sep {
-      color: var(--text-muted);
-      font-weight: 600;
-      padding-bottom: 9px;
-      user-select: none;
-    }
-
-    .row-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
-    .btn-submit {
-      width: 100%;
-      padding: 12px;
-      font-size: 1rem;
-      font-weight: 600;
-      color: #ffffff;
-      background-color: var(--accent);
-      border: none;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-    }
-
-    .btn-submit:hover {
-      background-color: var(--accent-hover);
-    }
-
-    .feedback {
-      margin-top: 10px;
-      font-size: 0.88rem;
-      color: var(--accent-hover);
-      min-height: 1.3em;
-    }
-
     .table-scroll {
       overflow-x: auto;
     }
@@ -444,60 +639,118 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
-      min-width: 540px;
+      font-size: 0.88rem;
+      min-width: 500px;
     }
 
     th, td {
-      padding: 10px 8px;
+      padding: 11px 10px;
       text-align: left;
       border-bottom: 1px solid var(--border);
     }
 
     th {
-      background-color: var(--bg-subtle);
-      color: var(--text-muted);
+      color: var(--text-sub);
       font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    td {
+      color: var(--text-main);
     }
 
     .empty-hint {
       color: var(--text-muted);
-      font-size: 0.9rem;
-      padding: 12px 0;
+      font-size: 0.88rem;
+      padding: 14px 4px;
+    }
+
+    .delta-down {
+      color: var(--accent-bright);
+      font-weight: 600;
+    }
+
+    .delta-up {
+      color: var(--pink);
+      font-weight: 600;
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid {
+        gap: 8px;
+      }
+      .kpi-card {
+        padding: 12px;
+        min-height: 86px;
+      }
+      .kpi-num {
+        font-size: 1.3rem;
+      }
+      .session-controls {
+        grid-template-columns: 1fr;
+      }
+      .exercise-row {
+        padding: 14px;
+      }
+      .metric-cell input {
+        font-size: 1.25rem;
+      }
     }
   </style>
 </head>
 <body>
   <div id="app" class="spa-shell">
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div>
-          <h1 class="brand-title">Training SPA</h1>
-          <p class="brand-sub">單頁式訓練與體重紀錄介面</p>
-        </div>
-        <div class="topbar-right">
-          <div class="stat-pill">
-            <span>起點後累積</span>
-            <strong id="kpi-volume">43,573 kg</strong>
-          </div>
-          <button type="button" id="sync-toggle-btn" class="sync-pill">雲端：未設定</button>
-        </div>
+    <header class="hero-header">
+      <div>
+        <h1 class="brand-title">Training SPA</h1>
+        <p id="hero-subtitle" class="brand-sub">課表載入中...</p>
       </div>
-
-      <nav class="nav-bar" aria-label="主導覽">
-        <a href="#/workout" class="nav-item" data-route="/workout">重訓輸入</a>
-        <a href="#/weight" class="nav-item" data-route="/weight">體重紀錄</a>
-        <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
-      </nav>
-
-      <div id="sync-panel" class="sync-panel">
-        <div class="sync-panel-row">
-          <input type="url" id="gas-url-input" placeholder="貼上 Google Apps Script 網頁應用程式網址 (https://script.google.com/macros/s/.../exec)" />
-          <button type="button" id="gas-save-test-btn" class="btn-secondary">儲存並測試連線</button>
-        </div>
-        <p id="sync-panel-msg" class="sync-msg">尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。</p>
-      </div>
+      <button type="button" id="sync-toggle-btn" class="sync-pill">雲端連線中</button>
     </header>
+
+    <div id="sync-panel" class="sync-panel">
+      <div class="sync-panel-row">
+        <input type="url" id="gas-url-input" placeholder="貼上 Google Apps Script 網頁應用程式網址 (https://script.google.com/macros/s/.../exec)" />
+        <button type="button" id="gas-save-test-btn" class="btn-secondary">儲存並測試連線</button>
+      </div>
+      <p id="sync-panel-msg" class="sync-msg">尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。</p>
+    </div>
+
+    <div class="kpi-sticky-wrap">
+      <section class="kpi-grid" aria-label="今日訓練摘要">
+        <div class="kpi-card">
+          <span class="kpi-label">累積總量</span>
+          <div class="kpi-value-row">
+            <strong id="kpi-volume" class="kpi-num teal">43,573</strong>
+            <span class="kpi-unit">kg</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">今日動作</span>
+          <div class="kpi-value-row">
+            <strong id="kpi-exercise-count" class="kpi-num white">8</strong>
+            <span class="kpi-unit">個</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">完成進度</span>
+          <div class="kpi-value-row">
+            <strong id="kpi-progress-pct" class="kpi-num progress-color">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="kpi-progress-bar" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <nav class="nav-bar" aria-label="主導覽">
+      <a href="#/workout" class="nav-item" data-route="/workout">重訓輸入</a>
+      <a href="#/weight" class="nav-item" data-route="/weight">體重紀錄</a>
+      <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
+    </nav>
 
     <main id="router-view" class="view-container"></main>
   </div>
@@ -531,7 +784,7 @@
 
     const STORAGE_KEY = "training_spa_state_v1";
     const GAS_URL_KEY = "training_spa_gas_url_v1";
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwybJboF6YfyTZj7t5WDVW7Gsu7MW93u2zQT3AVq84mtXzXGrODsREhm04HIVlj9qt6/exec"; // 已綁定 Google Apps Script 網址
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwybJboF6YfyTZj7t5WDVW7Gsu7MW93u2zQT3AVq84mtXzXGrODsREhm04HIVlj9qt6/exec";
     const BASE_VOLUME_KG = 43573; // 12/01 起點至 12/17 累積重訓量基準
 
     function pad2(num) {
@@ -555,30 +808,12 @@
       const day = dateObj.getDay(); // 0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六
       const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
       if (day === 1 || day === 4) {
-        return { split: "胸、肩、核心", badge: `週${weekNames[day]}自動帶入` };
+        return { split: "胸、肩、核心", weekday: `週${weekNames[day]}`, badge: `週${weekNames[day]}自動` };
       }
       if (day === 2 || day === 5) {
-        return { split: "背、腿", badge: `週${weekNames[day]}自動帶入` };
+        return { split: "背、腿", weekday: `週${weekNames[day]}`, badge: `週${weekNames[day]}自動` };
       }
-      return { split: "胸、肩、核心", badge: `週${weekNames[day]}（可手動切換）` };
-    }
-
-    function getLastExerciseValues(exerciseName) {
-      const found = spaState.workouts.find(item => item.exercise === exerciseName);
-      if (found) {
-        return {
-          weight: found.weight ?? "",
-          reps: found.reps ?? "10",
-          sets: found.sets ?? "3",
-          hasHistory: true
-        };
-      }
-      return {
-        weight: "",
-        reps: "10",
-        sets: "3",
-        hasHistory: false
-      };
+      return { split: "胸、肩、核心", weekday: `週${weekNames[day]}`, badge: `週${weekNames[day]}` };
     }
 
     function loadInitialState() {
@@ -592,7 +827,7 @@
           };
         }
       } catch (err) {
-        // 忽略儲存讀取例外，回退預設狀態
+        // 忽略儲存讀取例外
       }
       return {
         workouts: [],
@@ -601,6 +836,8 @@
     }
 
     const spaState = loadInitialState();
+    let activeSplit = getDefaultSplitByDate().split;
+    let activeDateObj = new Date();
     let historyFilter = "all";
 
     function persistState() {
@@ -609,6 +846,36 @@
       } catch (err) {
         // 忽略儲存寫入例外
       }
+    }
+
+    function getLastExerciseValues(exerciseName) {
+      const found = spaState.workouts.find(item => item.exercise === exerciseName);
+      if (found) {
+        const w = parseFloat(found.weight);
+        const r = parseFloat(found.reps);
+        const s = parseFloat(found.sets);
+        const lastVol = (!isNaN(w) && !isNaN(r) && !isNaN(s)) ? w * r * s : NaN;
+        return {
+          weight: found.weight ?? "",
+          reps: found.reps ?? "10",
+          sets: found.sets ?? "3",
+          lastVol,
+          hasHistory: true
+        };
+      }
+      return {
+        weight: "",
+        reps: "10",
+        sets: "3",
+        lastVol: NaN,
+        hasHistory: false
+      };
+    }
+
+    function isExerciseLoggedOnDate(exerciseName, dateStr) {
+      return spaState.workouts.some(item =>
+        item.exercise === exerciseName && String(item.date || "").startsWith(dateStr)
+      );
     }
 
     // Google Apps Script 後端同步接口
@@ -648,11 +915,11 @@
       async fetchAll() {
         const url = getGasUrl();
         if (!url) {
-          setSyncStatus("idle", "雲端：未設定", "尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。");
+          setSyncStatus("idle", "雲端未設定", "尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。");
           return { ok: false, skipped: true };
         }
 
-        setSyncStatus("idle", "雲端：同步中...", "正在從 Google 試算表讀取資料...");
+        setSyncStatus("idle", "雲端同步中...", "正在從 Google 試算表讀取資料...");
         try {
           const res = await fetch(url, { method: "GET" });
           const data = await res.json();
@@ -663,13 +930,13 @@
           if (Array.isArray(data.workouts)) spaState.workouts = data.workouts;
           if (Array.isArray(data.weights)) spaState.weights = data.weights;
           persistState();
-          updateTopbarKpi();
+          updateDashboardKpis();
 
           const total = spaState.workouts.length + spaState.weights.length;
-          setSyncStatus("online", "雲端：已連線", `連線成功（${data.serverTime || ""}），已載入 ${total} 筆雲端紀錄。`);
+          setSyncStatus("online", "雲端已連線", `連線成功（${data.serverTime || ""}），已載入 ${total} 筆雲端紀錄。`);
           return { ok: true, data };
         } catch (err) {
-          setSyncStatus("error", "雲端：連線失敗", `讀取失敗：${err.message}`);
+          setSyncStatus("error", "雲端連線失敗", `讀取失敗：${err.message}`);
           return { ok: false, error: err.message };
         }
       },
@@ -681,7 +948,6 @@
         }
 
         try {
-          // 使用 text/plain 避免觸發 GAS 不支援的 CORS OPTIONS preflight
           const res = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -691,10 +957,10 @@
           if (data.status !== "success") {
             throw new Error(data.message || "寫入失敗");
           }
-          setSyncStatus("online", "雲端：已同步", `最後同步成功：${getNowDateTimeLocal().replace("T", " ")}`);
+          setSyncStatus("online", "雲端已連線", `最後同步成功：${getNowDateTimeLocal().replace("T", " ")}`);
           return { ok: true, data };
         } catch (err) {
-          setSyncStatus("error", "雲端：同步失敗", `寫入失敗（資料已保留於本機）：${err.message}`);
+          setSyncStatus("error", "雲端同步失敗", `寫入失敗（資料已保留於本機）：${err.message}`);
           return { ok: false, error: err.message };
         }
       },
@@ -713,7 +979,7 @@
     };
 
     // ==========================================
-    // 2. 指標計算與共用渲染
+    // 2. 指標計算與頂部儀表板更新
     // ==========================================
     function calcTotalVolume() {
       const added = spaState.workouts.reduce((sum, item) => {
@@ -725,13 +991,44 @@
         }
         return sum;
       }, 0);
-      return BASE_VOLUME_KG + added;
+      return Math.round(BASE_VOLUME_KG + added);
     }
 
-    function updateTopbarKpi() {
-      const kpiEl = document.querySelector("#kpi-volume");
-      if (kpiEl) {
-        kpiEl.textContent = `${calcTotalVolume().toLocaleString()} kg`;
+    function getProgressColor(pct) {
+      if (pct >= 100) return "#22c55e"; // 100% 綠色
+      if (pct >= 70) return "#38bdf8";  // 70%–99% 藍色
+      if (pct >= 35) return "#facc15";  // 35%–69% 黃色
+      return "#f87171";                 // 0%–34% 紅色
+    }
+
+    function updateDashboardKpis() {
+      const kpiVol = document.querySelector("#kpi-volume");
+      const kpiCount = document.querySelector("#kpi-exercise-count");
+      const kpiPct = document.querySelector("#kpi-progress-pct");
+      const kpiBar = document.querySelector("#kpi-progress-bar");
+      const subtitleEl = document.querySelector("#hero-subtitle");
+
+      const exercises = SPLITS[activeSplit] || [];
+      const targetDateStr = getTodayStr(activeDateObj);
+      const completedCount = exercises.filter(name => isExerciseLoggedOnDate(name, targetDateStr)).length;
+      const pct = exercises.length ? Math.round((completedCount / exercises.length) * 100) : 0;
+      const progressColor = getProgressColor(pct);
+
+      if (kpiVol) kpiVol.textContent = calcTotalVolume().toLocaleString();
+      if (kpiCount) kpiCount.textContent = String(exercises.length);
+      if (kpiPct) {
+        kpiPct.textContent = `${pct}%`;
+        kpiPct.style.color = progressColor;
+      }
+      if (kpiBar) {
+        kpiBar.style.width = `${pct}%`;
+        kpiBar.style.backgroundColor = progressColor;
+      }
+
+      if (subtitleEl) {
+        const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
+        const formattedSplit = activeSplit.replace(/、/g, " · ");
+        subtitleEl.textContent = `${formattedSplit}日 · 週${weekNames[activeDateObj.getDay()]}課表`;
       }
     }
 
@@ -746,84 +1043,119 @@
         .replace(/>/g, "&gt;");
     }
 
+    function formatVolumeLine(weightVal, repsVal, setsVal, lastVol) {
+      const w = parseFloat(weightVal);
+      const r = parseFloat(repsVal);
+      const s = parseFloat(setsVal);
+      if (isNaN(w) || isNaN(r) || isNaN(s)) {
+        return { text: "填寫重量後自動計算本動作總量", cls: "is-empty" };
+      }
+
+      const currVol = Math.round(w * r * s * 100) / 100;
+      if (!isNaN(lastVol) && lastVol > 0) {
+        const diffPct = Math.round(((currVol - lastVol) / lastVol) * 100);
+        const sign = diffPct >= 0 ? "+" : "";
+        return {
+          text: `本動作總量 ${currVol.toLocaleString()} kg · 比上次 ${sign}${diffPct}%`,
+          cls: diffPct < 0 ? "is-down" : ""
+        };
+      }
+
+      return {
+        text: `本動作總量 ${currVol.toLocaleString()} kg · 首次紀錄`,
+        cls: ""
+      };
+    }
+
     function renderExerciseRows(splitName) {
       const list = SPLITS[splitName] || [];
+      const targetDateStr = getTodayStr(activeDateObj);
+      let primaryAssigned = false;
+
       return list.map((name, idx) => {
         const last = getLastExerciseValues(name);
+        const alreadyLoggedToday = isExerciseLoggedOnDate(name, targetDateStr);
+        const isPrimary = !alreadyLoggedToday && !primaryAssigned;
+        if (isPrimary) primaryAssigned = true;
+
         const hintText = last.hasHistory
-          ? `上次：${escapeHtml(last.weight || "-")} kg / ${escapeHtml(last.reps)} 次 / ${escapeHtml(last.sets)} 組`
+          ? `上次 ${escapeHtml(last.weight || "-")}kg × ${escapeHtml(last.reps)} × ${escapeHtml(last.sets)}組`
           : "尚無紀錄";
 
+        const volInfo = formatVolumeLine(last.weight, last.reps, last.sets, last.lastVol);
+        const rowClasses = [
+          "exercise-row",
+          alreadyLoggedToday ? "is-saved" : "",
+          isPrimary ? "is-primary" : ""
+        ].filter(Boolean).join(" ");
+
         return `
-          <div class="exercise-row" data-exercise="${escapeHtml(name)}" data-idx="${idx}">
+          <div class="${rowClasses}" data-exercise="${escapeHtml(name)}" data-last-vol="${isNaN(last.lastVol) ? "" : last.lastVol}" data-idx="${idx}">
             <div class="exercise-top">
               <div class="exercise-title-wrap">
                 <span class="exercise-name">${escapeHtml(name)}</span>
                 <span class="exercise-last-hint">${hintText}</span>
               </div>
-              <button type="button" class="btn-save-one" data-action="save-one">記錄</button>
+              <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "已記錄" : "記錄"}</button>
             </div>
             <div class="exercise-metrics">
-              <div class="metric-cell">
-                <label for="ex-w-${idx}">重量 (kg)</label>
-                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(last.weight)}" placeholder="kg" />
+              <div class="metric-cell" data-focus-input="ex-w-${idx}">
+                <label for="ex-w-${idx}">重量 kg</label>
+                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(last.weight)}" placeholder="—" />
               </div>
-              <span class="metric-sep">/</span>
-              <div class="metric-cell">
+              <span class="metric-sep">×</span>
+              <div class="metric-cell" data-focus-input="ex-r-${idx}">
                 <label for="ex-r-${idx}">次數</label>
                 <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(last.reps)}" min="1" />
               </div>
-              <span class="metric-sep">/</span>
-              <div class="metric-cell">
+              <span class="metric-sep">×</span>
+              <div class="metric-cell" data-focus-input="ex-s-${idx}">
                 <label for="ex-s-${idx}">組數</label>
                 <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="${escapeHtml(last.sets)}" min="1" />
               </div>
             </div>
+            <p class="exercise-volume-line ${volInfo.cls}">${volInfo.text}</p>
           </div>
         `;
       }).join("");
     }
 
     function renderWorkoutView() {
-      const now = new Date();
-      const autoSplit = getDefaultSplitByDate(now);
+      const autoSplit = getDefaultSplitByDate(activeDateObj);
       const splitOptions = Object.keys(SPLITS)
-        .map(name => `<option value="${name}" ${name === autoSplit.split ? "selected" : ""}>${name}</option>`)
+        .map(name => `<option value="${name}" ${name === activeSplit ? "selected" : ""}>${name}</option>`)
         .join("");
 
       return `
-        <section class="card">
-          <h2 class="section-title">重訓組數輸入</h2>
-          <form id="spa-workout-form">
-            <div class="field">
+        <form id="spa-workout-form">
+          <div class="session-controls">
+            <div class="control-box">
               <label for="w-datetime">日期時間</label>
-              <input type="datetime-local" id="w-datetime" value="${getNowDateTimeLocal(now)}" required />
+              <input type="datetime-local" id="w-datetime" value="${getNowDateTimeLocal(activeDateObj)}" required />
             </div>
 
-            <div class="field">
-              <div class="field-header">
+            <div class="control-box">
+              <div class="control-top">
                 <label for="w-split">課表</label>
                 <span id="w-split-badge" class="auto-badge">${autoSplit.badge}</span>
               </div>
               <select id="w-split">${splitOptions}</select>
             </div>
+          </div>
 
+          <div id="w-exercise-list" class="exercise-list">
+            ${renderExerciseRows(activeSplit)}
+          </div>
+
+          <section class="card">
             <div class="field">
-              <label>動作列表（自動帶入上次數值，可直接修改）</label>
-              <div id="w-exercise-list" class="exercise-list">
-                ${renderExerciseRows(autoSplit.split)}
-              </div>
+              <label for="w-note">本次訓練備註（選填）</label>
+              <input type="text" id="w-note" placeholder="如：狀態不錯、突破 PR..." />
             </div>
-
-            <div class="field">
-              <label for="w-note">備註</label>
-              <input type="text" id="w-note" placeholder="如：突破 PR、熱身組..." />
-            </div>
-
-            <button type="submit" class="btn-submit">一次儲存所有已填重訓動作</button>
+            <button type="submit" class="btn-submit">一次儲存所有未記錄動作</button>
             <p id="w-feedback" class="feedback"></p>
-          </form>
-        </section>
+          </section>
+        </form>
       `;
     }
 
@@ -858,7 +1190,7 @@
     function renderWeightView() {
       const lastWeight = spaState.weights[0];
       const lastHint = lastWeight
-        ? `上次：${escapeHtml(lastWeight.weight)} kg（${escapeHtml(lastWeight.date)}）`
+        ? `上次 ${escapeHtml(lastWeight.weight)} kg（${escapeHtml(lastWeight.date)}）`
         : "尚無紀錄";
 
       return `
@@ -911,7 +1243,7 @@
       const workoutRows = spaState.workouts.length
         ? spaState.workouts.map(w => {
             const vol = parseFloat(w.weight) * parseFloat(w.reps) * parseFloat(w.sets);
-            const volText = !isNaN(vol) ? `${vol.toLocaleString()} kg` : "-";
+            const volText = !isNaN(vol) ? `${Math.round(vol).toLocaleString()} kg` : "-";
             return `
               <tr>
                 <td>${escapeHtml(w.date)}</td>
@@ -992,6 +1324,31 @@
         const noteEl = document.querySelector("#w-note");
         const feedbackEl = document.querySelector("#w-feedback");
 
+        function refreshPrimaryHighlight() {
+          let assigned = false;
+          listEl.querySelectorAll(".exercise-row").forEach(row => {
+            row.classList.remove("is-primary");
+            if (!row.classList.contains("is-saved") && !assigned) {
+              row.classList.add("is-primary");
+              assigned = true;
+            }
+          });
+        }
+
+        function updateRowVolumeLine(rowEl) {
+          const weight = rowEl.querySelector(".ex-weight").value.trim();
+          const reps = rowEl.querySelector(".ex-reps").value.trim();
+          const sets = rowEl.querySelector(".ex-sets").value.trim();
+          const lastVolRaw = rowEl.dataset.lastVol;
+          const lastVol = lastVolRaw !== "" ? parseFloat(lastVolRaw) : NaN;
+          const volInfo = formatVolumeLine(weight, reps, sets, lastVol);
+          const volEl = rowEl.querySelector(".exercise-volume-line");
+          if (volEl) {
+            volEl.textContent = volInfo.text;
+            volEl.className = `exercise-volume-line ${volInfo.cls}`.trim();
+          }
+        }
+
         function buildRowRecord(rowEl) {
           const exercise = rowEl.dataset.exercise;
           const weight = rowEl.querySelector(".ex-weight").value.trim();
@@ -1015,49 +1372,54 @@
 
         function markRowSaved(rowEl, record) {
           rowEl.classList.add("is-saved");
+          rowEl.classList.remove("is-primary");
           const hintEl = rowEl.querySelector(".exercise-last-hint");
           if (hintEl) {
-            hintEl.textContent = `上次：${record.weight} kg / ${record.reps} 次 / ${record.sets} 組`;
+            hintEl.textContent = `上次 ${record.weight}kg × ${record.reps} × ${record.sets}組`;
           }
           const btnEl = rowEl.querySelector(".btn-save-one");
           if (btnEl) {
             btnEl.textContent = "已記錄";
           }
+          const vol = parseFloat(record.weight) * parseFloat(record.reps) * parseFloat(record.sets);
+          if (!isNaN(vol)) {
+            rowEl.dataset.lastVol = String(vol);
+            updateRowVolumeLine(rowEl);
+          }
+          refreshPrimaryHighlight();
         }
 
         dateTimeEl.addEventListener("change", () => {
           if (!dateTimeEl.value) return;
           const picked = new Date(dateTimeEl.value);
           if (isNaN(picked.getTime())) return;
+          activeDateObj = picked;
           const autoSplit = getDefaultSplitByDate(picked);
           splitBadgeEl.textContent = autoSplit.badge;
-          if (splitEl.value !== autoSplit.split && [1, 2, 4, 5].includes(picked.getDay())) {
-            splitEl.value = autoSplit.split;
-            listEl.innerHTML = renderExerciseRows(splitEl.value);
+          if ([1, 2, 4, 5].includes(picked.getDay())) {
+            activeSplit = autoSplit.split;
+            splitEl.value = activeSplit;
           }
+          listEl.innerHTML = renderExerciseRows(activeSplit);
+          updateDashboardKpis();
         });
 
         splitEl.addEventListener("change", () => {
+          activeSplit = splitEl.value;
           splitBadgeEl.textContent = "手動切換";
-          listEl.innerHTML = renderExerciseRows(splitEl.value);
-        });
-
-        listEl.addEventListener("focusin", (e) => {
-          if (e.target.tagName === "INPUT") {
-            e.target.select();
-          }
-        });
-
-        listEl.addEventListener("input", (e) => {
-          const rowEl = e.target.closest(".exercise-row");
-          if (rowEl && rowEl.classList.contains("is-saved")) {
-            rowEl.classList.remove("is-saved");
-            const btnEl = rowEl.querySelector(".btn-save-one");
-            if (btnEl) btnEl.textContent = "記錄";
-          }
+          listEl.innerHTML = renderExerciseRows(activeSplit);
+          updateDashboardKpis();
         });
 
         listEl.addEventListener("click", async (e) => {
+          const tile = e.target.closest(".metric-cell");
+          if (tile && e.target.tagName !== "INPUT") {
+            const targetId = tile.dataset.focusInput;
+            const input = targetId ? document.getElementById(targetId) : tile.querySelector("input");
+            if (input) input.focus();
+            return;
+          }
+
           const btn = e.target.closest("[data-action='save-one']");
           if (!btn || btn.disabled) return;
           const rowEl = btn.closest(".exercise-row");
@@ -1072,18 +1434,36 @@
           btn.textContent = "儲存中...";
           spaState.workouts.unshift(record);
           persistState();
-          updateTopbarKpi();
+          updateDashboardKpis();
 
           const syncRes = await syncAdapter.saveWorkout(record);
           btn.disabled = false;
           markRowSaved(rowEl, record);
 
           if (syncRes.ok) {
-            feedbackEl.textContent = `已同步至雲端：${record.exercise}（${record.weight} kg / ${record.reps} 次 / ${record.sets} 組）`;
+            feedbackEl.textContent = `已同步至雲端：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組）`;
           } else if (syncRes.skipped) {
-            feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight} kg / ${record.reps} 次 / ${record.sets} 組）`;
+            feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組）`;
           } else {
             feedbackEl.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
+          }
+        });
+
+        listEl.addEventListener("focusin", (e) => {
+          if (e.target.tagName === "INPUT") {
+            e.target.select();
+          }
+        });
+
+        listEl.addEventListener("input", (e) => {
+          const rowEl = e.target.closest(".exercise-row");
+          if (!rowEl) return;
+          updateRowVolumeLine(rowEl);
+          if (rowEl.classList.contains("is-saved")) {
+            rowEl.classList.remove("is-saved");
+            const btnEl = rowEl.querySelector(".btn-save-one");
+            if (btnEl) btnEl.textContent = "記錄";
+            refreshPrimaryHighlight();
           }
         });
 
@@ -1112,16 +1492,16 @@
             markRowSaved(rowEl, record);
           });
           persistState();
-          updateTopbarKpi();
+          updateDashboardKpis();
 
           const syncRes = await syncAdapter.saveWorkoutsBatch(toSave.map(item => item.record));
           submitBtn.disabled = false;
-          submitBtn.textContent = "一次儲存所有已填重訓動作";
+          submitBtn.textContent = "一次儲存所有未記錄動作";
 
           if (syncRes.ok) {
-            feedbackEl.textContent = `已批次同步 ${toSave.length} 項重訓紀錄至 Google 試算表（${splitEl.value}）`;
+            feedbackEl.textContent = `已批次同步 ${toSave.length} 項重訓紀錄至 Google 試算表`;
           } else if (syncRes.skipped) {
-            feedbackEl.textContent = `已暫存 ${toSave.length} 項重訓紀錄於本機（${splitEl.value}）`;
+            feedbackEl.textContent = `已暫存 ${toSave.length} 項重訓紀錄於本機`;
           } else {
             feedbackEl.textContent = `本機已存 ${toSave.length} 項，但雲端同步失敗：${syncRes.error}`;
           }
@@ -1132,7 +1512,6 @@
       if (route === "/weight") {
         const formEl = document.querySelector("#spa-weight-form");
         const weightInput = document.querySelector("#wt-value");
-        const feedbackEl = document.querySelector("#wt-feedback");
 
         weightInput.addEventListener("focus", () => weightInput.select());
 
@@ -1196,7 +1575,7 @@
       const viewContainer = document.querySelector("#router-view");
       viewContainer.innerHTML = ROUTES[route]();
       bindViewEvents(route);
-      updateTopbarKpi();
+      updateDashboardKpis();
     }
 
     function initSyncPanel() {
