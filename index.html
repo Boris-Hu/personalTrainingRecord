@@ -560,12 +560,17 @@
       color: #6ee7b7;
     }
 
-    /* 3 Recessed Metric Tiles */
+    /* 2 Recessed Metric Tiles (Weight & Reps) */
     .exercise-metrics {
       display: grid;
-      grid-template-columns: 0.85fr auto 1.25fr auto 1.25fr;
-      align-items: stretch;
-      gap: 6px;
+      grid-template-columns: 1fr auto 1.25fr;
+      align-items: start;
+      gap: 8px;
+    }
+
+    .metric-group {
+      display: flex;
+      flex-direction: column;
     }
 
     .metric-cell {
@@ -583,6 +588,58 @@
 
     .metric-cell:focus-within {
       border-color: var(--accent-bright);
+    }
+
+    .metric-group.is-invalid .metric-cell {
+      border: 2px solid #ef4444 !important;
+    }
+
+    .metric-error {
+      display: none;
+      margin-top: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #f87171;
+      text-align: center;
+    }
+
+    .metric-group.is-invalid .metric-error {
+      display: block;
+    }
+
+    .set-log-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .set-log-bar:empty {
+      display: none;
+    }
+
+    .set-log-text {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+
+    .btn-undo-set {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      background-color: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-undo-set:hover {
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.5);
     }
 
     .metric-cell label {
@@ -665,6 +722,7 @@
       font-weight: 600;
       display: flex;
       align-items: center;
+      align-self: center;
       user-select: none;
     }
 
@@ -1308,9 +1366,15 @@
       const w = parseFloat(weightVal);
       const r = parseFloat(repsVal);
       const s = parseFloat(setsVal);
-      if (isNaN(w) || isNaN(r) || isNaN(s) || s <= 0) {
+      if (isNaN(s) || s <= 0) {
         return {
-          text: s <= 0 ? "尚未開始（組數為 0，按 + 開始累計組數）" : "填寫重量後自動計算本動作總量",
+          text: "尚未完成組數（按「記錄」累加第 1 組）",
+          cls: "is-empty"
+        };
+      }
+      if (isNaN(w) || w <= 0 || isNaN(r) || r <= 0) {
+        return {
+          text: "填寫重量與次數後自動計算本動作總量",
           cls: "is-empty"
         };
       }
@@ -1350,7 +1414,7 @@
 
         const displayWeight = alreadyLoggedToday ? (todayRecord.weight ?? "") : last.weight;
         const displayReps = alreadyLoggedToday ? (todayRecord.reps ?? "10") : last.reps;
-        const displaySets = alreadyLoggedToday ? (todayRecord.sets ?? "0") : "0";
+        const displaySets = alreadyLoggedToday ? (parseInt(todayRecord.sets, 10) || 0) : 0;
 
         const hintSource = alreadyLoggedToday ? prevBeforeToday : (last.hasHistory ? { weight: last.weight, reps: last.reps, sets: last.lastSets } : null);
         const hintText = hintSource
@@ -1358,6 +1422,10 @@
           : "尚無紀錄";
 
         const volInfo = formatVolumeLine(displayWeight, displayReps, displaySets, compareVol);
+        const setSummaryText = displaySets > 0
+          ? `${escapeHtml(displayWeight)}公斤 ╳ ${escapeHtml(displayReps)}次 ╳ ${displaySets}組`
+          : "";
+
         const rowClasses = [
           "exercise-row",
           alreadyLoggedToday ? "is-saved" : "",
@@ -1365,7 +1433,7 @@
         ].filter(Boolean).join(" ");
 
         return `
-          <div class="${rowClasses}" data-exercise="${escapeHtml(name)}" data-last-vol="${isNaN(compareVol) ? "" : compareVol}" data-idx="${idx}">
+          <div class="${rowClasses}" data-exercise="${escapeHtml(name)}" data-sets="${displaySets}" data-last-vol="${isNaN(compareVol) ? "" : compareVol}" data-idx="${idx}">
             <div class="exercise-top">
               <div class="exercise-title-wrap">
                 <span class="exercise-name">${escapeHtml(name)}</span>
@@ -1373,30 +1441,31 @@
               </div>
             </div>
             <div class="exercise-metrics">
-              <div class="metric-cell metric-weight" data-focus-input="ex-w-${idx}">
-                <label for="ex-w-${idx}">重量 kg</label>
-                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(displayWeight)}" placeholder="—" />
+              <div class="metric-group" data-field="weight">
+                <div class="metric-cell metric-weight" data-focus-input="ex-w-${idx}">
+                  <label for="ex-w-${idx}">重量 kg</label>
+                  <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(displayWeight)}" placeholder="0" />
+                </div>
+                <span class="metric-error">數據不可為0</span>
               </div>
               <span class="metric-sep sep-after-weight">×</span>
-              <div class="metric-cell" data-focus-input="ex-r-${idx}">
-                <label for="ex-r-${idx}">次數</label>
-                <div class="stepper-row">
-                  <button type="button" class="stepper-btn" data-step="-1" data-target="ex-r-${idx}" aria-label="減少次數">−</button>
-                  <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(displayReps)}" min="1" />
-                  <button type="button" class="stepper-btn" data-step="1" data-target="ex-r-${idx}" aria-label="增加次數">+</button>
+              <div class="metric-group" data-field="reps">
+                <div class="metric-cell" data-focus-input="ex-r-${idx}">
+                  <label for="ex-r-${idx}">次數</label>
+                  <div class="stepper-row">
+                    <button type="button" class="stepper-btn" data-step="-1" data-target="ex-r-${idx}" aria-label="減少次數">−</button>
+                    <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(displayReps)}" min="0" />
+                    <button type="button" class="stepper-btn" data-step="1" data-target="ex-r-${idx}" aria-label="增加次數">+</button>
+                  </div>
                 </div>
-              </div>
-              <span class="metric-sep">×</span>
-              <div class="metric-cell" data-focus-input="ex-s-${idx}">
-                <label for="ex-s-${idx}">組數</label>
-                <div class="stepper-row">
-                  <button type="button" class="stepper-btn" data-step="-1" data-target="ex-s-${idx}" aria-label="減少組數">−</button>
-                  <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="${escapeHtml(displaySets)}" min="0" />
-                  <button type="button" class="stepper-btn" data-step="1" data-target="ex-s-${idx}" aria-label="增加組數">+</button>
-                </div>
+                <span class="metric-error">數據不可為0</span>
               </div>
             </div>
-            <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "✓ 已完成" : "記錄"}</button>
+            <button type="button" class="btn-save-one" data-action="save-one">記錄</button>
+            <div class="set-log-bar" style="${displaySets > 0 ? "" : "display:none;"}">
+              <span class="set-log-text">${setSummaryText}</span>
+              <button type="button" class="btn-undo-set" data-action="undo-set">−1組</button>
+            </div>
             <p class="exercise-volume-line ${volInfo.cls}">${volInfo.text}</p>
           </div>
         `;
@@ -1621,7 +1690,7 @@
         function updateRowVolumeLine(rowEl) {
           const weight = rowEl.querySelector(".ex-weight").value.trim();
           const reps = rowEl.querySelector(".ex-reps").value.trim();
-          const sets = rowEl.querySelector(".ex-sets").value.trim();
+          const sets = parseInt(rowEl.dataset.sets, 10) || 0;
           const lastVolRaw = rowEl.dataset.lastVol;
           const lastVol = lastVolRaw !== "" ? parseFloat(lastVolRaw) : NaN;
           const volInfo = formatVolumeLine(weight, reps, sets, lastVol);
@@ -1632,25 +1701,38 @@
           }
         }
 
-        function buildRowRecord(rowEl) {
-          const exercise = rowEl.dataset.exercise;
-          const weight = rowEl.querySelector(".ex-weight").value.trim();
-          const reps = rowEl.querySelector(".ex-reps").value.trim();
-          const sets = rowEl.querySelector(".ex-sets").value.trim();
+        function validateRowInputs(rowEl) {
+          const weightGroup = rowEl.querySelector(".metric-group[data-field='weight']");
+          const repsGroup = rowEl.querySelector(".metric-group[data-field='reps']");
+          const weightRaw = rowEl.querySelector(".ex-weight").value.trim();
+          const repsRaw = rowEl.querySelector(".ex-reps").value.trim();
+          const w = parseFloat(weightRaw);
+          const r = parseFloat(repsRaw);
 
-          if (!weight || !reps || !sets || parseFloat(sets) <= 0 || parseFloat(reps) <= 0) {
-            return null;
-          }
+          const weightInvalid = weightRaw === "" || isNaN(w) || w <= 0;
+          const repsInvalid = repsRaw === "" || isNaN(r) || r <= 0;
+
+          if (weightGroup) weightGroup.classList.toggle("is-invalid", weightInvalid);
+          if (repsGroup) repsGroup.classList.toggle("is-invalid", repsInvalid);
 
           return {
-            date: formatDateTimeForSave(dateTimeEl.value),
-            split: splitEl.value,
-            exercise,
-            weight,
-            reps,
-            sets,
-            note: noteEl.value.trim()
+            ok: !weightInvalid && !repsInvalid,
+            weight: weightRaw,
+            reps: repsRaw
           };
+        }
+
+        function updateSetLogBar(rowEl, weight, reps, setsCount) {
+          const barEl = rowEl.querySelector(".set-log-bar");
+          const textEl = rowEl.querySelector(".set-log-text");
+          if (!barEl || !textEl) return;
+          if (setsCount > 0) {
+            barEl.style.display = "";
+            textEl.textContent = `${weight}公斤 ╳ ${reps}次 ╳ ${setsCount}組`;
+          } else {
+            barEl.style.display = "none";
+            textEl.textContent = "";
+          }
         }
 
         function triggerCardFlash(rowEl) {
@@ -1662,26 +1744,12 @@
           }, 760);
         }
 
-        function markRowSaved(rowEl, record, withFlash = true) {
-          rowEl.classList.add("is-saved");
-          rowEl.classList.remove("is-primary");
-          if (withFlash) {
-            triggerCardFlash(rowEl);
-          }
-          const hintEl = rowEl.querySelector(".exercise-last-hint");
-          if (hintEl) {
-            hintEl.textContent = `上次 ${record.weight}kg × ${record.reps} × ${record.sets}組`;
-          }
-          const btnEl = rowEl.querySelector(".btn-save-one");
-          if (btnEl) {
-            btnEl.textContent = "✓ 已完成";
-          }
-          const vol = parseFloat(record.weight) * parseFloat(record.reps) * parseFloat(record.sets);
-          if (!isNaN(vol)) {
-            rowEl.dataset.lastVol = String(vol);
-            updateRowVolumeLine(rowEl);
-          }
-          refreshPrimaryHighlight();
+        function removeLocalWorkout(dateStr, exerciseName) {
+          const targetDate = normalizeDateYMD(dateStr);
+          const targetExercise = normalizeText(exerciseName);
+          spaState.workouts = spaState.workouts.filter(item =>
+            !(normalizeDateYMD(item.date) === targetDate && normalizeText(item.exercise) === targetExercise)
+          );
         }
 
         dateTimeEl.addEventListener("change", () => {
@@ -1740,17 +1808,48 @@
               const currVal = parseInt(targetInput.value, 10);
               const nextVal = Math.max(minVal, (isNaN(currVal) ? minVal : currVal) + delta);
               targetInput.value = String(nextVal);
+              const groupEl = targetInput.closest(".metric-group");
+              if (groupEl && nextVal > 0) {
+                groupEl.classList.remove("is-invalid");
+              }
               const rowEl = stepBtn.closest(".exercise-row");
               if (rowEl) {
                 updateRowVolumeLine(rowEl);
-                if (rowEl.classList.contains("is-saved")) {
-                  rowEl.classList.remove("is-saved");
-                  const btnEl = rowEl.querySelector(".btn-save-one");
-                  if (btnEl) btnEl.textContent = "記錄";
-                  refreshPrimaryHighlight();
-                }
               }
             }
+            return;
+          }
+
+          const undoBtn = e.target.closest("[data-action='undo-set']");
+          if (undoBtn) {
+            const rowEl = undoBtn.closest(".exercise-row");
+            const currSets = parseInt(rowEl.dataset.sets, 10) || 0;
+            const nextSets = Math.max(0, currSets - 1);
+            const weight = rowEl.querySelector(".ex-weight").value.trim();
+            const reps = rowEl.querySelector(".ex-reps").value.trim();
+            const targetDateStr = getTodayStr(activeDateObj);
+
+            rowEl.dataset.sets = String(nextSets);
+            updateSetLogBar(rowEl, weight, reps, nextSets);
+
+            if (nextSets === 0) {
+              rowEl.classList.remove("is-saved");
+              removeLocalWorkout(targetDateStr, rowEl.dataset.exercise);
+            } else {
+              upsertLocalWorkout({
+                date: formatDateTimeForSave(dateTimeEl.value),
+                split: splitEl.value,
+                exercise: rowEl.dataset.exercise,
+                weight,
+                reps,
+                sets: String(nextSets),
+                note: noteEl.value.trim()
+              });
+            }
+            persistState();
+            updateRowVolumeLine(rowEl);
+            updateDashboardKpis();
+            refreshPrimaryHighlight();
             return;
           }
 
@@ -1765,19 +1864,37 @@
           const btn = e.target.closest("[data-action='save-one']");
           if (!btn || btn.disabled) return;
           const rowEl = btn.closest(".exercise-row");
-          const record = buildRowRecord(rowEl);
-          if (!record) {
-            feedbackEl.textContent = `請先填寫「${rowEl.dataset.exercise}」的重量，並確認次數與組數大於 0`;
+          const check = validateRowInputs(rowEl);
+          if (!check.ok) {
+            feedbackEl.textContent = `「${rowEl.dataset.exercise}」數據不可為 0`;
             return;
           }
 
-          // 單筆「記錄」僅暫存於本機並點亮卡片，按下「上傳至雲端」才會覆蓋雲端資料
+          const nextSets = (parseInt(rowEl.dataset.sets, 10) || 0) + 1;
+          rowEl.dataset.sets = String(nextSets);
+
+          const record = {
+            date: formatDateTimeForSave(dateTimeEl.value),
+            split: splitEl.value,
+            exercise: rowEl.dataset.exercise,
+            weight: check.weight,
+            reps: check.reps,
+            sets: String(nextSets),
+            note: noteEl.value.trim()
+          };
+
+          // 每按一次「記錄」累計 +1 組，暫存本機並觸發掃光點亮
           upsertLocalWorkout(record);
           persistState();
+          rowEl.classList.add("is-saved");
+          rowEl.classList.remove("is-primary");
+          updateSetLogBar(rowEl, record.weight, record.reps, nextSets);
+          updateRowVolumeLine(rowEl);
           updateDashboardKpis();
-          markRowSaved(rowEl, record, true);
+          refreshPrimaryHighlight();
+          triggerCardFlash(rowEl);
 
-          feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組），完成後請按「上傳至雲端」`;
+          feedbackEl.textContent = `已記錄：${record.exercise}（${record.weight}公斤 ╳ ${record.reps}次 ╳ ${nextSets}組），完成後請按「上傳至雲端」`;
         });
 
         listEl.addEventListener("focusin", (e) => {
@@ -1787,46 +1904,28 @@
         });
 
         listEl.addEventListener("input", (e) => {
+          const groupEl = e.target.closest(".metric-group");
+          if (groupEl) {
+            const val = parseFloat(e.target.value.trim());
+            if (!isNaN(val) && val > 0) {
+              groupEl.classList.remove("is-invalid");
+            }
+          }
           const rowEl = e.target.closest(".exercise-row");
           if (!rowEl) return;
           updateRowVolumeLine(rowEl);
-          if (rowEl.classList.contains("is-saved")) {
-            rowEl.classList.remove("is-saved");
-            const btnEl = rowEl.querySelector(".btn-save-one");
-            if (btnEl) btnEl.textContent = "記錄";
-            refreshPrimaryHighlight();
-          }
         });
 
         formEl.addEventListener("submit", async (e) => {
           e.preventDefault();
           const submitBtn = formEl.querySelector(".btn-submit");
-          const rows = Array.from(listEl.querySelectorAll(".exercise-row"));
           const targetDateStr = getTodayStr(activeDateObj);
-          const newlyCompleted = [];
-
-          // 先將畫面上已填寫（重量有效且次數、組數 > 0）的動作同步寫入本機狀態
-          for (const rowEl of rows) {
-            const record = buildRowRecord(rowEl);
-            if (record) {
-              const wasSaved = rowEl.classList.contains("is-saved");
-              upsertLocalWorkout(record);
-              markRowSaved(rowEl, record, false);
-              if (!wasSaved) newlyCompleted.push(rowEl);
-            }
-          }
-
           const dateRecords = getWorkoutsOnDate(targetDateStr).slice().reverse();
+
           if (dateRecords.length === 0) {
-            feedbackEl.textContent = "尚無可上傳的動作紀錄（請先輸入重量並將組數設為大於 0）";
+            feedbackEl.textContent = "尚無可上傳的動作紀錄（請先在動作卡片按「記錄」完成至少 1 組）";
             return;
           }
-
-          persistState();
-          updateDashboardKpis();
-          newlyCompleted.forEach((rowEl, idx) => {
-            setTimeout(() => triggerCardFlash(rowEl), idx * 70);
-          });
 
           submitBtn.disabled = true;
           submitBtn.textContent = "上傳至雲端中...";
