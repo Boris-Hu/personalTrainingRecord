@@ -1090,9 +1090,31 @@
       return spaState.workouts.filter(item => normalizeDateYMD(item.date, year) === dateStr);
     }
 
-    function isExerciseLoggedOnDate(exerciseName, dateStr) {
+    function getExerciseRecordOnDate(exerciseName, dateStr) {
       const target = normalizeText(exerciseName);
-      return getWorkoutsOnDate(dateStr).some(item => normalizeText(item.exercise) === target);
+      return getWorkoutsOnDate(dateStr).find(item => normalizeText(item.exercise) === target) || null;
+    }
+
+    function isExerciseLoggedOnDate(exerciseName, dateStr) {
+      return Boolean(getExerciseRecordOnDate(exerciseName, dateStr));
+    }
+
+    function getPreviousExerciseBeforeDate(exerciseName, dateStr) {
+      const target = normalizeText(exerciseName);
+      const year = parseInt(dateStr.slice(0, 4), 10) || new Date().getFullYear();
+      const found = spaState.workouts.find(item =>
+        normalizeText(item.exercise) === target && normalizeDateYMD(item.date, year) !== dateStr
+      );
+      if (!found) return null;
+      const w = parseFloat(found.weight);
+      const r = parseFloat(found.reps);
+      const s = parseFloat(found.sets);
+      return {
+        weight: found.weight ?? "",
+        reps: found.reps ?? "10",
+        sets: found.sets ?? "0",
+        vol: (!isNaN(w) && !isNaN(r) && !isNaN(s)) ? w * r * s : NaN
+      };
     }
 
     // Google Apps Script 後端同步接口
@@ -1312,15 +1334,26 @@
 
       return list.map((name, idx) => {
         const last = getLastExerciseValues(name);
-        const alreadyLoggedToday = isExerciseLoggedOnDate(name, targetDateStr);
+        const todayRecord = getExerciseRecordOnDate(name, targetDateStr);
+        const alreadyLoggedToday = Boolean(todayRecord);
         const isPrimary = !alreadyLoggedToday && !primaryAssigned;
         if (isPrimary) primaryAssigned = true;
 
-        const hintText = last.hasHistory
-          ? `上次 ${escapeHtml(last.weight || "-")}kg × ${escapeHtml(last.reps)} × ${escapeHtml(last.lastSets)}組`
+        const prevBeforeToday = alreadyLoggedToday ? getPreviousExerciseBeforeDate(name, targetDateStr) : null;
+        const compareVol = alreadyLoggedToday
+          ? (prevBeforeToday ? prevBeforeToday.vol : NaN)
+          : last.lastVol;
+
+        const displayWeight = alreadyLoggedToday ? (todayRecord.weight ?? "") : last.weight;
+        const displayReps = alreadyLoggedToday ? (todayRecord.reps ?? "10") : last.reps;
+        const displaySets = alreadyLoggedToday ? (todayRecord.sets ?? "0") : "0";
+
+        const hintSource = alreadyLoggedToday ? prevBeforeToday : (last.hasHistory ? { weight: last.weight, reps: last.reps, sets: last.lastSets } : null);
+        const hintText = hintSource
+          ? `上次 ${escapeHtml(hintSource.weight || "-")}kg × ${escapeHtml(hintSource.reps)} × ${escapeHtml(hintSource.sets)}組`
           : "尚無紀錄";
 
-        const volInfo = formatVolumeLine(last.weight, last.reps, last.sets, last.lastVol);
+        const volInfo = formatVolumeLine(displayWeight, displayReps, displaySets, compareVol);
         const rowClasses = [
           "exercise-row",
           alreadyLoggedToday ? "is-saved" : "",
@@ -1328,7 +1361,7 @@
         ].filter(Boolean).join(" ");
 
         return `
-          <div class="${rowClasses}" data-exercise="${escapeHtml(name)}" data-last-vol="${isNaN(last.lastVol) ? "" : last.lastVol}" data-idx="${idx}">
+          <div class="${rowClasses}" data-exercise="${escapeHtml(name)}" data-last-vol="${isNaN(compareVol) ? "" : compareVol}" data-idx="${idx}">
             <div class="exercise-top">
               <div class="exercise-title-wrap">
                 <span class="exercise-name">${escapeHtml(name)}</span>
@@ -1338,14 +1371,14 @@
             <div class="exercise-metrics">
               <div class="metric-cell metric-weight" data-focus-input="ex-w-${idx}">
                 <label for="ex-w-${idx}">重量 kg</label>
-                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(last.weight)}" placeholder="—" />
+                <input type="text" inputmode="decimal" id="ex-w-${idx}" class="ex-weight" value="${escapeHtml(displayWeight)}" placeholder="—" />
               </div>
               <span class="metric-sep sep-after-weight">×</span>
               <div class="metric-cell" data-focus-input="ex-r-${idx}">
                 <label for="ex-r-${idx}">次數</label>
                 <div class="stepper-row">
                   <button type="button" class="stepper-btn" data-step="-1" data-target="ex-r-${idx}" aria-label="減少次數">−</button>
-                  <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(last.reps)}" min="1" />
+                  <input type="number" inputmode="numeric" id="ex-r-${idx}" class="ex-reps" value="${escapeHtml(displayReps)}" min="1" />
                   <button type="button" class="stepper-btn" data-step="1" data-target="ex-r-${idx}" aria-label="增加次數">+</button>
                 </div>
               </div>
@@ -1354,7 +1387,7 @@
                 <label for="ex-s-${idx}">組數</label>
                 <div class="stepper-row">
                   <button type="button" class="stepper-btn" data-step="-1" data-target="ex-s-${idx}" aria-label="減少組數">−</button>
-                  <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="0" min="0" />
+                  <input type="number" inputmode="numeric" id="ex-s-${idx}" class="ex-sets" value="${escapeHtml(displaySets)}" min="0" />
                   <button type="button" class="stepper-btn" data-step="1" data-target="ex-s-${idx}" aria-label="增加組數">+</button>
                 </div>
               </div>
