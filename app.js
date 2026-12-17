@@ -1,30 +1,104 @@
 const WORKOUT_SHEET = "重訓明細";
 const CARDIO_SHEET = "體重與有氧";
 
+const WORKOUT_HEADERS = ["日期時間", "課表", "動作", "重量(kg)", "次數", "組數", "單項總量(kg)", "備註"];
+const CARDIO_HEADERS = ["日期", "類型", "數值", "時間／強度", "備註"];
+
 function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// 讀取所有重訓與體重／有氧紀錄（供前端載入與電腦端檢視）
+function getOrCreateSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function formatCellDate(val, includeTime) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const tz = Session.getScriptTimeZone() || "Asia/Taipei";
+    return Utilities.formatDate(val, tz, includeTime ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd");
+  }
+  return val === null || val === undefined ? "" : String(val);
+}
+
+function buildWorkoutRow(item) {
+  const w = parseFloat(item.weight);
+  const r = parseFloat(item.reps);
+  const s = parseFloat(item.sets);
+  const totalVolume = (!isNaN(w) && !isNaN(r) && !isNaN(s)) ? Math.round(w * r * s * 100) / 100 : "-";
+
+  return {
+    totalVolume,
+    row: [
+      item.date || formatCellDate(new Date(), true),
+      item.split || "",
+      item.exercise || "",
+      item.weight ?? "",
+      item.reps ?? "",
+      item.sets ?? "",
+      totalVolume,
+      item.note || ""
+    ]
+  };
+}
+
+function readWorkouts(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return [];
+
+  return values.slice(1)
+    .filter(row => row.some(cell => cell !== "" && cell !== null))
+    .map(row => ({
+      date: formatCellDate(row[0], true),
+      split: String(row[1] ?? ""),
+      exercise: String(row[2] ?? ""),
+      weight: String(row[3] ?? ""),
+      reps: String(row[4] ?? ""),
+      sets: String(row[5] ?? ""),
+      totalVolume: row[6] ?? "-",
+      note: String(row[7] ?? "")
+    }))
+    .reverse();
+}
+
+function readCardio(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return [];
+
+  return values.slice(1)
+    .filter(row => row.some(cell => cell !== "" && cell !== null))
+    .map(row => ({
+      date: formatCellDate(row[0], false),
+      type: String(row[1] ?? ""),
+      value: String(row[2] ?? ""),
+      detail: String(row[3] ?? ""),
+      note: String(row[4] ?? "")
+    }))
+    .reverse();
+}
+
+// 讀取所有重訓與體重／有氧紀錄（供前端啟動載入與測試連線）
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const workoutSheet = ss.getSheetByName(WORKOUT_SHEET);
-    const cardioSheet = ss.getSheetByName(CARDIO_SHEET);
-
-    if (!workoutSheet || !cardioSheet) {
-      return jsonResponse({
-        status: "error",
-        message: "找不到工作表，請確認分頁名稱為「重訓明細」與「體重與有氧」。"
-      });
-    }
+    const workoutSheet = getOrCreateSheet(ss, WORKOUT_SHEET, WORKOUT_HEADERS);
+    const cardioSheet = getOrCreateSheet(ss, CARDIO_SHEET, CARDIO_HEADERS);
 
     return jsonResponse({
       status: "success",
-      workouts: readRowsAsObjects(workoutSheet),
-      cardio: readRowsAsObjects(cardioSheet)
+      serverTime: formatCellDate(new Date(), true),
+      workouts: readWorkouts(workoutSheet),
+      cardio: readCardio(cardioSheet)
     });
   } catch (err) {
     return jsonResponse({
@@ -34,7 +108,7 @@ function doGet(e) {
   }
 }
 
-// 寫入新紀錄（供前端手機送出時呼叫）
+// 寫入新紀錄（支援單筆重訓、批次重訓、體重／有氧）
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -45,44 +119,35 @@ function doPost(e) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
     if (payload.target === "workout") {
-      const sheet = ss.getSheetByName(WORKOUT_SHEET);
-      if (!sheet) {
-        return jsonResponse({ status: "error", message: "找不到「重訓明細」分頁。" });
-      }
-
-      const w = parseFloat(payload.weight);
-      const r = parseFloat(payload.reps);
-      const s = parseFloat(payload.sets);
-      const totalVolume = (!isNaN(w) && !isNaN(r) && !isNaN(s)) ? w * r * s : "-";
-
-      sheet.appendRow([
-        payload.date || "",
-        payload.split || "",
-        payload.exercise || "",
-        payload.weight ?? "",
-        payload.reps ?? "",
-        payload.sets ?? "",
-        totalVolume,
-        payload.note || ""
-      ]);
-
+      const sheet = getOrCreateSheet(ss, WORKOUT_SHEET, WORKOUT_HEADERS);
+      const { row, totalVolume } = buildWorkoutRow(payload);
+      sheet.appendRow(row);
       return jsonResponse({ status: "success", target: "workout", totalVolume });
     }
 
-    if (payload.target === "cardio") {
-      const sheet = ss.getSheetByName(CARDIO_SHEET);
-      if (!sheet) {
-        return jsonResponse({ status: "error", message: "找不到「體重與有氧」分頁。" });
+    if (payload.target === "workout_batch") {
+      const records = Array.isArray(payload.records) ? payload.records : [];
+      if (records.length === 0) {
+        return jsonResponse({ status: "error", message: "批次寫入的紀錄為空。" });
       }
 
+      const sheet = getOrCreateSheet(ss, WORKOUT_SHEET, WORKOUT_HEADERS);
+      const rows = records.map(item => buildWorkoutRow(item).row);
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, WORKOUT_HEADERS.length).setValues(rows);
+
+      return jsonResponse({ status: "success", target: "workout_batch", count: rows.length });
+    }
+
+    if (payload.target === "cardio") {
+      const sheet = getOrCreateSheet(ss, CARDIO_SHEET, CARDIO_HEADERS);
       sheet.appendRow([
-        payload.date || "",
+        payload.date || formatCellDate(new Date(), false),
         payload.type || "",
         payload.value ?? "",
         payload.detail || "",
         payload.note || ""
       ]);
-
       return jsonResponse({ status: "success", target: "cardio" });
     }
 
@@ -93,21 +158,4 @@ function doPost(e) {
       message: err.message
     });
   }
-}
-
-function readRowsAsObjects(sheet) {
-  const values = sheet.getDataRange().getValues();
-  if (values.length <= 1) return [];
-
-  const headers = values[0];
-  return values.slice(1)
-    .filter(row => row.some(cell => cell !== "" && cell !== null))
-    .map(row => {
-      const record = {};
-      headers.forEach((header, idx) => {
-        record[header] = row[idx];
-      });
-      return record;
-    })
-    .reverse();
 }

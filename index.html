@@ -68,6 +68,14 @@
       color: var(--text-muted);
     }
 
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
     .stat-pill {
       background-color: var(--accent-soft);
       border: 1px solid #99f6e4;
@@ -78,6 +86,80 @@
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+
+    .sync-pill {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sync-pill.is-online {
+      background-color: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+
+    .sync-pill.is-error {
+      background-color: #fef2f2;
+      border-color: #fca5a5;
+      color: #b91c1c;
+    }
+
+    .sync-panel {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 16px 14px;
+      border-top: 1px solid var(--border);
+      background-color: var(--bg-subtle);
+      display: none;
+    }
+
+    .sync-panel.open {
+      display: block;
+    }
+
+    .sync-panel-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sync-panel-row input {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 10px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg-surface);
+    }
+
+    .btn-secondary {
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: var(--accent);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .sync-msg {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
     }
 
     .nav-bar {
@@ -357,9 +439,12 @@
           <h1 class="brand-title">Training SPA</h1>
           <p class="brand-sub">單頁式訓練與體重紀錄介面</p>
         </div>
-        <div class="stat-pill">
-          <span>起點後累積</span>
-          <strong id="kpi-volume">43,573 kg</strong>
+        <div class="topbar-right">
+          <div class="stat-pill">
+            <span>起點後累積</span>
+            <strong id="kpi-volume">43,573 kg</strong>
+          </div>
+          <button type="button" id="sync-toggle-btn" class="sync-pill">雲端：未設定</button>
         </div>
       </div>
 
@@ -368,6 +453,14 @@
         <a href="#/cardio" class="nav-item" data-route="/cardio">體重／有氧</a>
         <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
       </nav>
+
+      <div id="sync-panel" class="sync-panel">
+        <div class="sync-panel-row">
+          <input type="url" id="gas-url-input" placeholder="貼上 Google Apps Script 網頁應用程式網址 (https://script.google.com/macros/s/.../exec)" />
+          <button type="button" id="gas-save-test-btn" class="btn-secondary">儲存並測試連線</button>
+        </div>
+        <p id="sync-panel-msg" class="sync-msg">尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。</p>
+      </div>
     </header>
 
     <main id="router-view" class="view-container"></main>
@@ -401,6 +494,8 @@
     };
 
     const STORAGE_KEY = "training_spa_state_v1";
+    const GAS_URL_KEY = "training_spa_gas_url_v1";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwybJboF6YfyTZj7t5WDVW7Gsu7MW93u2zQT3AVq84mtXzXGrODsREhm04HIVlj9qt6/exec"; // 已綁定 Google Apps Script 網址
     const BASE_VOLUME_KG = 43573; // 12/01 起點至 12/17 累積重訓量基準
 
     function pad2(num) {
@@ -473,13 +568,104 @@
       }
     }
 
-    // 後端同步接口預留（等指示後再填入後端 API 呼叫）
+    // Google Apps Script 後端同步接口
+    function getGasUrl() {
+      try {
+        const saved = localStorage.getItem(GAS_URL_KEY);
+        if (saved && saved.trim()) return saved.trim();
+      } catch (err) {
+        // 忽略讀取例外
+      }
+      return DEFAULT_GAS_URL.trim();
+    }
+
+    function setGasUrl(url) {
+      try {
+        localStorage.setItem(GAS_URL_KEY, (url || "").trim());
+      } catch (err) {
+        // 忽略寫入例外
+      }
+    }
+
+    function setSyncStatus(state, label, detail) {
+      const pill = document.querySelector("#sync-toggle-btn");
+      const msg = document.querySelector("#sync-panel-msg");
+      if (pill) {
+        pill.classList.remove("is-online", "is-error");
+        if (state === "online") pill.classList.add("is-online");
+        if (state === "error") pill.classList.add("is-error");
+        pill.textContent = label;
+      }
+      if (msg && detail) {
+        msg.textContent = detail;
+      }
+    }
+
     const syncAdapter = {
-      async saveWorkout(record) {
-        return { ok: true, record };
+      async fetchAll() {
+        const url = getGasUrl();
+        if (!url) {
+          setSyncStatus("idle", "雲端：未設定", "尚未設定 Google 試算表網址，目前資料僅保存在本機瀏覽器。");
+          return { ok: false, skipped: true };
+        }
+
+        setSyncStatus("idle", "雲端：同步中...", "正在從 Google 試算表讀取資料...");
+        try {
+          const res = await fetch(url, { method: "GET" });
+          const data = await res.json();
+          if (data.status !== "success") {
+            throw new Error(data.message || "後端回傳錯誤");
+          }
+
+          if (Array.isArray(data.workouts)) spaState.workouts = data.workouts;
+          if (Array.isArray(data.cardio)) spaState.cardio = data.cardio;
+          persistState();
+          updateTopbarKpi();
+
+          const total = spaState.workouts.length + spaState.cardio.length;
+          setSyncStatus("online", "雲端：已連線", `連線成功（${data.serverTime || ""}），已載入 ${total} 筆雲端紀錄。`);
+          return { ok: true, data };
+        } catch (err) {
+          setSyncStatus("error", "雲端：連線失敗", `讀取失敗：${err.message}`);
+          return { ok: false, error: err.message };
+        }
       },
+
+      async postPayload(payload) {
+        const url = getGasUrl();
+        if (!url) {
+          return { ok: false, skipped: true };
+        }
+
+        try {
+          // 使用 text/plain 避免觸發 GAS 不支援的 CORS OPTIONS preflight
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (data.status !== "success") {
+            throw new Error(data.message || "寫入失敗");
+          }
+          setSyncStatus("online", "雲端：已同步", `最後同步成功：${getNowDateTimeLocal().replace("T", " ")}`);
+          return { ok: true, data };
+        } catch (err) {
+          setSyncStatus("error", "雲端：同步失敗", `寫入失敗（資料已保留於本機）：${err.message}`);
+          return { ok: false, error: err.message };
+        }
+      },
+
+      async saveWorkout(record) {
+        return this.postPayload({ target: "workout", ...record });
+      },
+
+      async saveWorkoutsBatch(records) {
+        return this.postPayload({ target: "workout_batch", records });
+      },
+
       async saveCardio(record) {
-        return { ok: true, record };
+        return this.postPayload({ target: "cardio", ...record });
       }
     };
 
@@ -724,7 +910,7 @@
         const noteEl = document.querySelector("#w-note");
         const feedbackEl = document.querySelector("#w-feedback");
 
-        async function saveExerciseRow(rowEl) {
+        function buildRowRecord(rowEl) {
           const exercise = rowEl.dataset.exercise;
           const weight = rowEl.querySelector(".ex-weight").value.trim();
           const reps = rowEl.querySelector(".ex-reps").value.trim();
@@ -734,7 +920,7 @@
             return null;
           }
 
-          const record = {
+          return {
             date: formatDateTimeForSave(dateTimeEl.value),
             split: splitEl.value,
             exercise,
@@ -743,22 +929,18 @@
             sets,
             note: noteEl.value.trim()
           };
+        }
 
-          spaState.workouts.unshift(record);
-          persistState();
-          updateTopbarKpi();
-          await syncAdapter.saveWorkout(record);
-
+        function markRowSaved(rowEl, record) {
           rowEl.classList.add("is-saved");
           const hintEl = rowEl.querySelector(".exercise-last-hint");
           if (hintEl) {
-            hintEl.textContent = `上次：${weight} kg / ${reps} 次 / ${sets} 組`;
+            hintEl.textContent = `上次：${record.weight} kg / ${record.reps} 次 / ${record.sets} 組`;
           }
           const btnEl = rowEl.querySelector(".btn-save-one");
           if (btnEl) {
             btnEl.textContent = "已記錄";
           }
-          return record;
         }
 
         dateTimeEl.addEventListener("change", () => {
@@ -795,34 +977,72 @@
 
         listEl.addEventListener("click", async (e) => {
           const btn = e.target.closest("[data-action='save-one']");
-          if (!btn) return;
+          if (!btn || btn.disabled) return;
           const rowEl = btn.closest(".exercise-row");
-          const saved = await saveExerciseRow(rowEl);
-          if (!saved) {
+          const record = buildRowRecord(rowEl);
+          if (!record) {
             feedbackEl.textContent = `請先填寫「${rowEl.dataset.exercise}」的重量、次數與組數`;
             rowEl.querySelector(".ex-weight").focus();
             return;
           }
-          feedbackEl.textContent = `已記錄：${saved.exercise}（${saved.weight} kg / ${saved.reps} 次 / ${saved.sets} 組）`;
+
+          btn.disabled = true;
+          btn.textContent = "儲存中...";
+          spaState.workouts.unshift(record);
+          persistState();
+          updateTopbarKpi();
+
+          const syncRes = await syncAdapter.saveWorkout(record);
+          btn.disabled = false;
+          markRowSaved(rowEl, record);
+
+          if (syncRes.ok) {
+            feedbackEl.textContent = `已同步至雲端：${record.exercise}（${record.weight} kg / ${record.reps} 次 / ${record.sets} 組）`;
+          } else if (syncRes.skipped) {
+            feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight} kg / ${record.reps} 次 / ${record.sets} 組）`;
+          } else {
+            feedbackEl.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
+          }
         });
 
         formEl.addEventListener("submit", async (e) => {
           e.preventDefault();
+          const submitBtn = formEl.querySelector(".btn-submit");
           const rows = Array.from(listEl.querySelectorAll(".exercise-row"));
-          const savedRecords = [];
+          const toSave = [];
 
           for (const rowEl of rows) {
             if (rowEl.classList.contains("is-saved")) continue;
-            const saved = await saveExerciseRow(rowEl);
-            if (saved) savedRecords.push(saved);
+            const record = buildRowRecord(rowEl);
+            if (record) toSave.push({ rowEl, record });
           }
 
-          if (savedRecords.length === 0) {
+          if (toSave.length === 0) {
             feedbackEl.textContent = "沒有待儲存的新動作（請填寫重量，或動作皆已記錄）";
             return;
           }
 
-          feedbackEl.textContent = `已儲存 ${savedRecords.length} 項重訓紀錄（${splitEl.value}）`;
+          submitBtn.disabled = true;
+          submitBtn.textContent = "同步儲存中...";
+
+          toSave.forEach(({ rowEl, record }) => {
+            spaState.workouts.unshift(record);
+            markRowSaved(rowEl, record);
+          });
+          persistState();
+          updateTopbarKpi();
+
+          const syncRes = await syncAdapter.saveWorkoutsBatch(toSave.map(item => item.record));
+          submitBtn.disabled = false;
+          submitBtn.textContent = "一次儲存所有已填重訓動作";
+
+          if (syncRes.ok) {
+            feedbackEl.textContent = `已批次同步 ${toSave.length} 項重訓紀錄至 Google 試算表（${splitEl.value}）`;
+          } else if (syncRes.skipped) {
+            feedbackEl.textContent = `已暫存 ${toSave.length} 項重訓紀錄於本機（${splitEl.value}）`;
+          } else {
+            feedbackEl.textContent = `本機已存 ${toSave.length} 項，但雲端同步失敗：${syncRes.error}`;
+          }
           noteEl.value = "";
         });
       }
@@ -833,6 +1053,7 @@
 
         formEl.addEventListener("submit", async (e) => {
           e.preventDefault();
+          const submitBtn = formEl.querySelector(".btn-submit");
           const record = {
             date: document.querySelector("#c-date").value,
             type: document.querySelector("#c-type").value,
@@ -841,11 +1062,22 @@
             note: document.querySelector("#c-note").value.trim()
           };
 
+          submitBtn.disabled = true;
+          submitBtn.textContent = "同步儲存中...";
           spaState.cardio.unshift(record);
           persistState();
-          await syncAdapter.saveCardio(record);
 
-          feedbackEl.textContent = `已記錄：${record.type}（${record.value}）`;
+          const syncRes = await syncAdapter.saveCardio(record);
+          submitBtn.disabled = false;
+          submitBtn.textContent = "加入體重／有氧紀錄";
+
+          if (syncRes.ok) {
+            feedbackEl.textContent = `已同步至雲端：${record.type}（${record.value}）`;
+          } else if (syncRes.skipped) {
+            feedbackEl.textContent = `已暫存於本機：${record.type}（${record.value}）`;
+          } else {
+            feedbackEl.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
+          }
           document.querySelector("#c-value").value = "";
           document.querySelector("#c-detail").value = "";
           document.querySelector("#c-note").value = "";
@@ -873,12 +1105,38 @@
       updateTopbarKpi();
     }
 
+    function initSyncPanel() {
+      const toggleBtn = document.querySelector("#sync-toggle-btn");
+      const panel = document.querySelector("#sync-panel");
+      const urlInput = document.querySelector("#gas-url-input");
+      const saveTestBtn = document.querySelector("#gas-save-test-btn");
+
+      urlInput.value = getGasUrl();
+
+      toggleBtn.addEventListener("click", () => {
+        panel.classList.toggle("open");
+      });
+
+      saveTestBtn.addEventListener("click", async () => {
+        setGasUrl(urlInput.value);
+        const res = await syncAdapter.fetchAll();
+        if (res.ok) {
+          navigate();
+        }
+      });
+    }
+
     window.addEventListener("hashchange", navigate);
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
+      initSyncPanel();
       if (!window.location.hash) {
         window.location.hash = "#/workout";
       }
       navigate();
+      const res = await syncAdapter.fetchAll();
+      if (res.ok) {
+        navigate();
+      }
     });
   </script>
 </body>
