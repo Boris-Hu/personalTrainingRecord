@@ -1212,6 +1212,10 @@
         return this.postPayload({ target: "workout_batch", records });
       },
 
+      async replaceWorkoutsForDate(dateYmd, records) {
+        return this.postPayload({ target: "workout_replace_date", date: dateYmd, records });
+      },
+
       async saveWeight(record) {
         return this.postPayload({ target: "weight", ...record });
       }
@@ -1431,7 +1435,7 @@
               <label for="w-note">本次訓練備註（選填）</label>
               <input type="text" id="w-note" placeholder="如：狀態不錯、突破 PR..." />
             </div>
-            <button type="submit" class="btn-submit">一次儲存所有未記錄動作</button>
+            <button type="submit" class="btn-submit">上傳至雲端</button>
             <p id="w-feedback" class="feedback"></p>
           </section>
         </form>
@@ -1712,6 +1716,20 @@
           updateDashboardKpis();
         });
 
+        function upsertLocalWorkout(record) {
+          const targetDate = normalizeDateYMD(record.date);
+          const targetExercise = normalizeText(record.exercise);
+          const existingIdx = spaState.workouts.findIndex(item =>
+            normalizeDateYMD(item.date) === targetDate &&
+            normalizeText(item.exercise) === targetExercise
+          );
+          if (existingIdx !== -1) {
+            spaState.workouts[existingIdx] = record;
+          } else {
+            spaState.workouts.unshift(record);
+          }
+        }
+
         listEl.addEventListener("click", async (e) => {
           const stepBtn = e.target.closest(".stepper-btn");
           if (stepBtn) {
@@ -1753,25 +1771,13 @@
             return;
           }
 
-          btn.disabled = true;
-          btn.textContent = "儲存中...";
-          rowEl.classList.add("is-saved");
-          triggerCardFlash(rowEl);
-          spaState.workouts.unshift(record);
+          // 單筆「記錄」僅暫存於本機並點亮卡片，按下「上傳至雲端」才會覆蓋雲端資料
+          upsertLocalWorkout(record);
           persistState();
           updateDashboardKpis();
+          markRowSaved(rowEl, record, true);
 
-          const syncRes = await syncAdapter.saveWorkout(record);
-          btn.disabled = false;
-          markRowSaved(rowEl, record, false);
-
-          if (syncRes.ok) {
-            feedbackEl.textContent = `已同步至雲端：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組）`;
-          } else if (syncRes.skipped) {
-            feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組）`;
-          } else {
-            feedbackEl.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
-          }
+          feedbackEl.textContent = `已暫存於本機：${record.exercise}（${record.weight}kg × ${record.reps} × ${record.sets}組），完成後請按「上傳至雲端」`;
         });
 
         listEl.addEventListener("focusin", (e) => {
@@ -1796,42 +1802,47 @@
           e.preventDefault();
           const submitBtn = formEl.querySelector(".btn-submit");
           const rows = Array.from(listEl.querySelectorAll(".exercise-row"));
-          const toSave = [];
+          const targetDateStr = getTodayStr(activeDateObj);
+          const newlyCompleted = [];
 
+          // 先將畫面上已填寫（重量有效且次數、組數 > 0）的動作同步寫入本機狀態
           for (const rowEl of rows) {
-            if (rowEl.classList.contains("is-saved")) continue;
             const record = buildRowRecord(rowEl);
-            if (record) toSave.push({ rowEl, record });
+            if (record) {
+              const wasSaved = rowEl.classList.contains("is-saved");
+              upsertLocalWorkout(record);
+              markRowSaved(rowEl, record, false);
+              if (!wasSaved) newlyCompleted.push(rowEl);
+            }
           }
 
-          if (toSave.length === 0) {
-            feedbackEl.textContent = "沒有待儲存的新動作（請填寫重量，或動作皆已記錄）";
+          const dateRecords = getWorkoutsOnDate(targetDateStr).slice().reverse();
+          if (dateRecords.length === 0) {
+            feedbackEl.textContent = "尚無可上傳的動作紀錄（請先輸入重量並將組數設為大於 0）";
             return;
           }
 
-          submitBtn.disabled = true;
-          submitBtn.textContent = "同步儲存中...";
-
-          toSave.forEach(({ rowEl, record }, idx) => {
-            spaState.workouts.unshift(record);
-            markRowSaved(rowEl, record, false);
-            setTimeout(() => triggerCardFlash(rowEl), idx * 80);
-          });
           persistState();
           updateDashboardKpis();
+          newlyCompleted.forEach((rowEl, idx) => {
+            setTimeout(() => triggerCardFlash(rowEl), idx * 70);
+          });
 
-          const syncRes = await syncAdapter.saveWorkoutsBatch(toSave.map(item => item.record));
+          submitBtn.disabled = true;
+          submitBtn.textContent = "上傳至雲端中...";
+
+          const syncRes = await syncAdapter.replaceWorkoutsForDate(targetDateStr, dateRecords);
           submitBtn.disabled = false;
-          submitBtn.textContent = "一次儲存所有未記錄動作";
+          submitBtn.textContent = "上傳至雲端";
 
           if (syncRes.ok) {
-            feedbackEl.textContent = `已批次同步 ${toSave.length} 項重訓紀錄至 Google 試算表`;
+            feedbackEl.textContent = `已上傳至雲端並覆蓋 ${targetDateStr} 的紀錄（共 ${dateRecords.length} 項動作）`;
+            noteEl.value = "";
           } else if (syncRes.skipped) {
-            feedbackEl.textContent = `已暫存 ${toSave.length} 項重訓紀錄於本機`;
+            feedbackEl.textContent = `尚未設定雲端網址，目前僅保存在本機（共 ${dateRecords.length} 項）`;
           } else {
-            feedbackEl.textContent = `本機已存 ${toSave.length} 項，但雲端同步失敗：${syncRes.error}`;
+            feedbackEl.textContent = `上傳雲端失敗（本機資料已保留）：${syncRes.error}`;
           }
-          noteEl.value = "";
         });
       }
 

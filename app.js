@@ -36,6 +36,15 @@ function formatCellDate(val, includeTime) {
   return val === null || val === undefined ? "" : String(val);
 }
 
+function normalizeDateOnly(val) {
+  const str = formatCellDate(val, false).trim();
+  const m = str.match(/^(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+  if (!m) return str.slice(0, 10);
+  const mm = String(m[2]).padStart(2, "0");
+  const dd = String(m[3]).padStart(2, "0");
+  return `${m[1]}-${mm}-${dd}`;
+}
+
 // 若舊資料仍在「體重與有氧」分頁且「體重紀錄」還是空的，自動匯入體重資料一次
 function migrateLegacyWeightIfNeeded(ss, weightSheet) {
   if (weightSheet.getLastRow() > 1) return;
@@ -195,6 +204,44 @@ function doPost(e) {
       sheet.getRange(startRow, 1, rows.length, WORKOUT_HEADERS.length).setValues(rows);
 
       return jsonResponse({ status: "success", target: "workout_batch", count: rows.length });
+    }
+
+    // 覆蓋指定日期的重訓紀錄（先刪除該日既有列，再寫入最新資料）
+    if (payload.target === "workout_replace_date") {
+      const targetDate = normalizeDateOnly(payload.date || "");
+      const records = Array.isArray(payload.records) ? payload.records : [];
+      if (!targetDate) {
+        return jsonResponse({ status: "error", message: "缺少要覆蓋的日期。" });
+      }
+
+      const sheet = findOrCreateSheet(ss, WORKOUT_SHEET_ALIASES, WORKOUT_HEADERS);
+      const lastRow = sheet.getLastRow();
+      let deleted = 0;
+
+      if (lastRow > 1) {
+        const dateValues = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        // 由下往上刪除，避免列號位移
+        for (let i = dateValues.length - 1; i >= 0; i--) {
+          if (normalizeDateOnly(dateValues[i][0]) === targetDate) {
+            sheet.deleteRow(i + 2);
+            deleted++;
+          }
+        }
+      }
+
+      if (records.length > 0) {
+        const rows = records.map(item => buildWorkoutRow(item).row);
+        const startRow = sheet.getLastRow() + 1;
+        sheet.getRange(startRow, 1, rows.length, WORKOUT_HEADERS.length).setValues(rows);
+      }
+
+      return jsonResponse({
+        status: "success",
+        target: "workout_replace_date",
+        date: targetDate,
+        deleted,
+        inserted: records.length
+      });
     }
 
     if (payload.target === "weight") {
