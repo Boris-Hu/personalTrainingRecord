@@ -487,7 +487,6 @@
       <nav class="nav-bar" aria-label="主導覽">
         <a href="#/workout" class="nav-item" data-route="/workout">重訓輸入</a>
         <a href="#/weight" class="nav-item" data-route="/weight">體重紀錄</a>
-        <a href="#/cardio" class="nav-item" data-route="/cardio">有氧紀錄</a>
         <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
       </nav>
 
@@ -589,8 +588,7 @@
           const parsed = JSON.parse(saved);
           return {
             workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
-            weights: Array.isArray(parsed.weights) ? parsed.weights : [],
-            cardio: Array.isArray(parsed.cardio) ? parsed.cardio : []
+            weights: Array.isArray(parsed.weights) ? parsed.weights : []
           };
         }
       } catch (err) {
@@ -598,8 +596,7 @@
       }
       return {
         workouts: [],
-        weights: [],
-        cardio: []
+        weights: []
       };
     }
 
@@ -665,11 +662,10 @@
 
           if (Array.isArray(data.workouts)) spaState.workouts = data.workouts;
           if (Array.isArray(data.weights)) spaState.weights = data.weights;
-          if (Array.isArray(data.cardio)) spaState.cardio = data.cardio;
           persistState();
           updateTopbarKpi();
 
-          const total = spaState.workouts.length + spaState.weights.length + spaState.cardio.length;
+          const total = spaState.workouts.length + spaState.weights.length;
           setSyncStatus("online", "雲端：已連線", `連線成功（${data.serverTime || ""}），已載入 ${total} 筆雲端紀錄。`);
           return { ok: true, data };
         } catch (err) {
@@ -713,10 +709,6 @@
 
       async saveWeight(record) {
         return this.postPayload({ target: "weight", ...record });
-      },
-
-      async saveCardio(record) {
-        return this.postPayload({ target: "cardio", ...record });
       }
     };
 
@@ -915,48 +907,6 @@
       `;
     }
 
-    function renderCardioView() {
-      return `
-        <section class="card">
-          <h2 class="section-title">有氧紀錄輸入</h2>
-          <form id="spa-cardio-form">
-            <div class="field">
-              <label for="c-date">日期</label>
-              <input type="date" id="c-date" value="${getTodayStr()}" required />
-            </div>
-
-            <div class="field">
-              <label for="c-type">有氧項目</label>
-              <select id="c-type">
-                <option value="單車衝刺有氧">單車衝刺有氧 (km)</option>
-                <option value="單車耐力騎乘">單車耐力騎乘 (km)</option>
-                <option value="跑步">跑步 (km)</option>
-                <option value="其他有氧">其他有氧</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="c-value">距離／數值 (km)</label>
-              <input type="number" step="0.01" inputmode="decimal" id="c-value" placeholder="如 20.03" required />
-            </div>
-
-            <div class="field">
-              <label for="c-detail">時間／功率／熱量</label>
-              <input type="text" id="c-detail" placeholder="如 44:04 / 205W / 757 kcal" />
-            </div>
-
-            <div class="field">
-              <label for="c-note">備註</label>
-              <input type="text" id="c-note" placeholder="如：16°C、Garmin / Strava 同步" />
-            </div>
-
-            <button type="submit" class="btn-submit">儲存有氧紀錄</button>
-            <p id="c-feedback" class="feedback"></p>
-          </form>
-        </section>
-      `;
-    }
-
     function renderHistoryView() {
       const workoutRows = spaState.workouts.length
         ? spaState.workouts.map(w => {
@@ -976,28 +926,14 @@
           }).join("")
         : `<tr><td colspan="7" class="empty-hint">尚無新增的重訓紀錄（切換至「重訓輸入」即可新增）</td></tr>`;
 
-      const cardioRows = spaState.cardio.length
-        ? spaState.cardio.map(c => `
-            <tr>
-              <td>${escapeHtml(c.date)}</td>
-              <td>${escapeHtml(c.type)}</td>
-              <td>${escapeHtml(c.value)}</td>
-              <td>${escapeHtml(c.detail || "-")}</td>
-              <td>${escapeHtml(c.note || "")}</td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="5" class="empty-hint">尚無新增的有氧紀錄</td></tr>`;
-
       const showWorkout = historyFilter === "all" || historyFilter === "workout";
       const showWeight = historyFilter === "all" || historyFilter === "weight";
-      const showCardio = historyFilter === "all" || historyFilter === "cardio";
 
       return `
         <div class="filter-bar" id="history-filter-bar">
           <button type="button" class="filter-pill ${historyFilter === "all" ? "active" : ""}" data-filter="all">全部</button>
           <button type="button" class="filter-pill ${historyFilter === "workout" ? "active" : ""}" data-filter="workout">重訓 (${spaState.workouts.length})</button>
           <button type="button" class="filter-pill ${historyFilter === "weight" ? "active" : ""}" data-filter="weight">體重 (${spaState.weights.length})</button>
-          <button type="button" class="filter-pill ${historyFilter === "cardio" ? "active" : ""}" data-filter="cardio">有氧 (${spaState.cardio.length})</button>
         </div>
 
         ${showWorkout ? `
@@ -1036,26 +972,6 @@
                   </tr>
                 </thead>
                 <tbody>${buildWeightTableRows()}</tbody>
-              </table>
-            </div>
-          </section>
-        ` : ""}
-
-        ${showCardio ? `
-          <section class="card">
-            <h2 class="section-title">有氧紀錄明細</h2>
-            <div class="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>日期</th>
-                    <th>類型</th>
-                    <th>距離／數值</th>
-                    <th>時間／強度</th>
-                    <th>備註</th>
-                  </tr>
-                </thead>
-                <tbody>${cardioRows}</tbody>
               </table>
             </div>
           </section>
@@ -1250,43 +1166,6 @@
         });
       }
 
-      if (route === "/cardio") {
-        const formEl = document.querySelector("#spa-cardio-form");
-        const feedbackEl = document.querySelector("#c-feedback");
-
-        formEl.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const submitBtn = formEl.querySelector(".btn-submit");
-          const record = {
-            date: document.querySelector("#c-date").value,
-            type: document.querySelector("#c-type").value,
-            value: document.querySelector("#c-value").value,
-            detail: document.querySelector("#c-detail").value.trim(),
-            note: document.querySelector("#c-note").value.trim()
-          };
-
-          submitBtn.disabled = true;
-          submitBtn.textContent = "同步儲存中...";
-          spaState.cardio.unshift(record);
-          persistState();
-
-          const syncRes = await syncAdapter.saveCardio(record);
-          submitBtn.disabled = false;
-          submitBtn.textContent = "儲存有氧紀錄";
-
-          if (syncRes.ok) {
-            feedbackEl.textContent = `已同步至雲端：${record.type}（${record.value}）`;
-          } else if (syncRes.skipped) {
-            feedbackEl.textContent = `已暫存於本機：${record.type}（${record.value}）`;
-          } else {
-            feedbackEl.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
-          }
-          document.querySelector("#c-value").value = "";
-          document.querySelector("#c-detail").value = "";
-          document.querySelector("#c-note").value = "";
-        });
-      }
-
       if (route === "/history") {
         const filterBar = document.querySelector("#history-filter-bar");
         if (filterBar) {
@@ -1303,7 +1182,6 @@
     const ROUTES = {
       "/workout": renderWorkoutView,
       "/weight": renderWeightView,
-      "/cardio": renderCardioView,
       "/history": renderHistoryView
     };
 

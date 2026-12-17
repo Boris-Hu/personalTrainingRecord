@@ -1,11 +1,9 @@
 const WORKOUT_SHEET_ALIASES = ["重訓明細", "重訓紀錄", "重訓"];
 const WEIGHT_SHEET_ALIASES = ["體重紀錄", "體重明細", "體重"];
-const CARDIO_SHEET_ALIASES = ["有氧紀錄", "有氧明細", "有氧"];
 const LEGACY_COMBINED_SHEET = "體重與有氧";
 
 const WORKOUT_HEADERS = ["日期時間", "課表", "動作", "重量(kg)", "次數", "組數", "單項總量(kg)", "備註"];
 const WEIGHT_HEADERS = ["日期", "體重(kg)", "備註"];
-const CARDIO_HEADERS = ["日期", "類型", "距離／數值", "時間／強度", "備註"];
 
 function jsonResponse(obj) {
   return ContentService
@@ -38,42 +36,32 @@ function formatCellDate(val, includeTime) {
   return val === null || val === undefined ? "" : String(val);
 }
 
-// 若舊資料仍在「體重與有氧」分頁，且新的「體重紀錄」與「有氧紀錄」還是空的，自動分類匯入一次
-function migrateLegacyCombinedSheetIfNeeded(ss, weightSheet, cardioSheet) {
+// 若舊資料仍在「體重與有氧」分頁且「體重紀錄」還是空的，自動匯入體重資料一次
+function migrateLegacyWeightIfNeeded(ss, weightSheet) {
+  if (weightSheet.getLastRow() > 1) return;
   const legacySheet = ss.getSheetByName(LEGACY_COMBINED_SHEET);
   if (!legacySheet || legacySheet.getLastRow() <= 1) return;
 
-  const weightEmpty = weightSheet.getLastRow() <= 1;
-  const cardioEmpty = cardioSheet.getLastRow() <= 1;
-  if (!weightEmpty && !cardioEmpty) return;
-
   const values = legacySheet.getDataRange().getValues().slice(1);
   const weightRows = [];
-  const cardioRows = [];
 
   values.forEach(row => {
     if (!row.some(cell => cell !== "" && cell !== null)) return;
-    const dateStr = formatCellDate(row[0], false);
     const typeStr = String(row[1] ?? "").trim();
+    if (typeStr.indexOf("體重") === -1) return;
+
+    const dateStr = formatCellDate(row[0], false);
     const valStr = row[2] ?? "";
     const detailStr = String(row[3] ?? "").trim();
     const noteStr = String(row[4] ?? "").trim();
-
-    if (typeStr.indexOf("體重") !== -1) {
-      const mergedNote = [typeStr !== "晨間空腹體重" ? typeStr : "", detailStr, noteStr]
-        .filter(Boolean)
-        .join(" / ");
-      weightRows.push([dateStr, valStr, mergedNote]);
-    } else {
-      cardioRows.push([dateStr, typeStr, valStr, detailStr, noteStr]);
-    }
+    const mergedNote = [typeStr !== "晨間空腹體重" ? typeStr : "", detailStr, noteStr]
+      .filter(Boolean)
+      .join(" / ");
+    weightRows.push([dateStr, valStr, mergedNote]);
   });
 
-  if (weightEmpty && weightRows.length > 0) {
+  if (weightRows.length > 0) {
     weightSheet.getRange(2, 1, weightRows.length, WEIGHT_HEADERS.length).setValues(weightRows);
-  }
-  if (cardioEmpty && cardioRows.length > 0) {
-    cardioSheet.getRange(2, 1, cardioRows.length, CARDIO_HEADERS.length).setValues(cardioRows);
   }
 }
 
@@ -127,7 +115,6 @@ function readWeights(sheet) {
   return values.slice(1)
     .filter(row => row.some(cell => cell !== "" && cell !== null))
     .map(row => {
-      // 同時相容 3 欄格式 [日期, 體重, 備註] 與從舊表直接複製的 5 欄格式 [日期, 項目, 體重, 詳情, 備註]
       const col1Num = parseFloat(row[1]);
       const col2Num = parseFloat(row[2]);
       const useCol2 = isLegacy5Col || (isNaN(col1Num) && !isNaN(col2Num));
@@ -152,43 +139,24 @@ function readWeights(sheet) {
     .reverse();
 }
 
-function readCardio(sheet) {
-  const values = sheet.getDataRange().getValues();
-  if (values.length <= 1) return [];
-
-  return values.slice(1)
-    .filter(row => row.some(cell => cell !== "" && cell !== null))
-    .map(row => ({
-      date: formatCellDate(row[0], false),
-      type: String(row[1] ?? ""),
-      value: String(row[2] ?? ""),
-      detail: String(row[3] ?? ""),
-      note: String(row[4] ?? "")
-    }))
-    .reverse();
-}
-
-// 讀取所有重訓、體重、有氧紀錄
+// 讀取所有重訓與體重紀錄
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const workoutSheet = findOrCreateSheet(ss, WORKOUT_SHEET_ALIASES, WORKOUT_HEADERS);
     const weightSheet = findOrCreateSheet(ss, WEIGHT_SHEET_ALIASES, WEIGHT_HEADERS);
-    const cardioSheet = findOrCreateSheet(ss, CARDIO_SHEET_ALIASES, CARDIO_HEADERS);
 
-    migrateLegacyCombinedSheetIfNeeded(ss, weightSheet, cardioSheet);
+    migrateLegacyWeightIfNeeded(ss, weightSheet);
 
     return jsonResponse({
       status: "success",
       serverTime: formatCellDate(new Date(), true),
       sheets: {
         workout: workoutSheet.getName(),
-        weight: weightSheet.getName(),
-        cardio: cardioSheet.getName()
+        weight: weightSheet.getName()
       },
       workouts: readWorkouts(workoutSheet),
-      weights: readWeights(weightSheet),
-      cardio: readCardio(cardioSheet)
+      weights: readWeights(weightSheet)
     });
   } catch (err) {
     return jsonResponse({
@@ -198,7 +166,7 @@ function doGet(e) {
   }
 }
 
-// 寫入新紀錄（支援單筆重訓、批次重訓、體重、有氧）
+// 寫入新紀錄（支援單筆重訓、批次重訓、體重）
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -237,18 +205,6 @@ function doPost(e) {
         payload.note || ""
       ]);
       return jsonResponse({ status: "success", target: "weight" });
-    }
-
-    if (payload.target === "cardio") {
-      const sheet = findOrCreateSheet(ss, CARDIO_SHEET_ALIASES, CARDIO_HEADERS);
-      sheet.appendRow([
-        payload.date || formatCellDate(new Date(), false),
-        payload.type || "",
-        payload.value ?? "",
-        payload.detail || "",
-        payload.note || ""
-      ]);
-      return jsonResponse({ status: "success", target: "cardio" });
     }
 
     return jsonResponse({ status: "error", message: "不支援的 target 類型。" });
