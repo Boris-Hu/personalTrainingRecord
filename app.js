@@ -1,8 +1,10 @@
 const WORKOUT_SHEET = "重訓明細";
-const CARDIO_SHEET = "體重與有氧";
+const WEIGHT_SHEET = "體重紀錄";
+const CARDIO_SHEET = "有氧紀錄";
 
 const WORKOUT_HEADERS = ["日期時間", "課表", "動作", "重量(kg)", "次數", "組數", "單項總量(kg)", "備註"];
-const CARDIO_HEADERS = ["日期", "類型", "數值", "時間／強度", "備註"];
+const WEIGHT_HEADERS = ["日期", "體重(kg)", "備註"];
+const CARDIO_HEADERS = ["日期", "類型", "距離／數值", "時間／強度", "備註"];
 
 function jsonResponse(obj) {
   return ContentService
@@ -71,6 +73,20 @@ function readWorkouts(sheet) {
     .reverse();
 }
 
+function readWeights(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return [];
+
+  return values.slice(1)
+    .filter(row => row.some(cell => cell !== "" && cell !== null))
+    .map(row => ({
+      date: formatCellDate(row[0], false),
+      weight: String(row[1] ?? ""),
+      note: String(row[2] ?? "")
+    }))
+    .reverse();
+}
+
 function readCardio(sheet) {
   const values = sheet.getDataRange().getValues();
   if (values.length <= 1) return [];
@@ -87,17 +103,19 @@ function readCardio(sheet) {
     .reverse();
 }
 
-// 讀取所有重訓與體重／有氧紀錄（供前端啟動載入與測試連線）
+// 讀取所有重訓、體重、有氧紀錄
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const workoutSheet = getOrCreateSheet(ss, WORKOUT_SHEET, WORKOUT_HEADERS);
+    const weightSheet = getOrCreateSheet(ss, WEIGHT_SHEET, WEIGHT_HEADERS);
     const cardioSheet = getOrCreateSheet(ss, CARDIO_SHEET, CARDIO_HEADERS);
 
     return jsonResponse({
       status: "success",
       serverTime: formatCellDate(new Date(), true),
       workouts: readWorkouts(workoutSheet),
+      weights: readWeights(weightSheet),
       cardio: readCardio(cardioSheet)
     });
   } catch (err) {
@@ -108,7 +126,7 @@ function doGet(e) {
   }
 }
 
-// 寫入新紀錄（支援單筆重訓、批次重訓、體重／有氧）
+// 寫入新紀錄（支援單筆重訓、批次重訓、體重、有氧）
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -137,6 +155,16 @@ function doPost(e) {
       sheet.getRange(startRow, 1, rows.length, WORKOUT_HEADERS.length).setValues(rows);
 
       return jsonResponse({ status: "success", target: "workout_batch", count: rows.length });
+    }
+
+    if (payload.target === "weight") {
+      const sheet = getOrCreateSheet(ss, WEIGHT_SHEET, WEIGHT_HEADERS);
+      sheet.appendRow([
+        payload.date || formatCellDate(new Date(), false),
+        payload.weight ?? "",
+        payload.note || ""
+      ]);
+      return jsonResponse({ status: "success", target: "weight" });
     }
 
     if (payload.target === "cardio") {

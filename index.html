@@ -167,7 +167,8 @@
       margin: 0 auto;
       padding: 0 16px;
       display: flex;
-      gap: 6px;
+      gap: 4px;
+      overflow-x: auto;
     }
 
     .nav-item {
@@ -175,9 +176,44 @@
       color: var(--text-muted);
       font-size: 0.92rem;
       font-weight: 600;
-      padding: 10px 14px;
+      padding: 10px 12px;
       border-bottom: 2px solid transparent;
+      white-space: nowrap;
       transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .filter-pill {
+      padding: 6px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      color: #ffffff;
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .delta-down {
+      color: #047857;
+      font-weight: 600;
+    }
+
+    .delta-up {
+      color: #b91c1c;
+      font-weight: 600;
     }
 
     .nav-item:hover {
@@ -450,7 +486,8 @@
 
       <nav class="nav-bar" aria-label="主導覽">
         <a href="#/workout" class="nav-item" data-route="/workout">重訓輸入</a>
-        <a href="#/cardio" class="nav-item" data-route="/cardio">體重／有氧</a>
+        <a href="#/weight" class="nav-item" data-route="/weight">體重紀錄</a>
+        <a href="#/cardio" class="nav-item" data-route="/cardio">有氧紀錄</a>
         <a href="#/history" class="nav-item" data-route="/history">紀錄總覽</a>
       </nav>
 
@@ -548,17 +585,26 @@
     function loadInitialState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) return JSON.parse(saved);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
+            weights: Array.isArray(parsed.weights) ? parsed.weights : [],
+            cardio: Array.isArray(parsed.cardio) ? parsed.cardio : []
+          };
+        }
       } catch (err) {
         // 忽略儲存讀取例外，回退預設狀態
       }
       return {
         workouts: [],
+        weights: [],
         cardio: []
       };
     }
 
     const spaState = loadInitialState();
+    let historyFilter = "all";
 
     function persistState() {
       try {
@@ -618,11 +664,12 @@
           }
 
           if (Array.isArray(data.workouts)) spaState.workouts = data.workouts;
+          if (Array.isArray(data.weights)) spaState.weights = data.weights;
           if (Array.isArray(data.cardio)) spaState.cardio = data.cardio;
           persistState();
           updateTopbarKpi();
 
-          const total = spaState.workouts.length + spaState.cardio.length;
+          const total = spaState.workouts.length + spaState.weights.length + spaState.cardio.length;
           setSyncStatus("online", "雲端：已連線", `連線成功（${data.serverTime || ""}），已載入 ${total} 筆雲端紀錄。`);
           return { ok: true, data };
         } catch (err) {
@@ -662,6 +709,10 @@
 
       async saveWorkoutsBatch(records) {
         return this.postPayload({ target: "workout_batch", records });
+      },
+
+      async saveWeight(record) {
+        return this.postPayload({ target: "weight", ...record });
       },
 
       async saveCardio(record) {
@@ -784,10 +835,90 @@
       `;
     }
 
+    function buildWeightTableRows(limit) {
+      const list = typeof limit === "number" ? spaState.weights.slice(0, limit) : spaState.weights;
+      if (!list.length) {
+        return `<tr><td colspan="4" class="empty-hint">尚無體重紀錄</td></tr>`;
+      }
+
+      return list.map((item, idx) => {
+        const curr = parseFloat(item.weight);
+        const prevItem = spaState.weights[idx + 1];
+        const prev = prevItem ? parseFloat(prevItem.weight) : NaN;
+        let deltaHtml = "-";
+        if (!isNaN(curr) && !isNaN(prev)) {
+          const diff = Math.round((curr - prev) * 100) / 100;
+          if (diff < 0) deltaHtml = `<span class="delta-down">${diff} kg</span>`;
+          else if (diff > 0) deltaHtml = `<span class="delta-up">+${diff} kg</span>`;
+          else deltaHtml = "0 kg";
+        }
+        return `
+          <tr>
+            <td>${escapeHtml(item.date)}</td>
+            <td><strong>${escapeHtml(item.weight)} kg</strong></td>
+            <td>${deltaHtml}</td>
+            <td>${escapeHtml(item.note || "")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderWeightView() {
+      const lastWeight = spaState.weights[0];
+      const lastHint = lastWeight
+        ? `上次：${escapeHtml(lastWeight.weight)} kg（${escapeHtml(lastWeight.date)}）`
+        : "尚無紀錄";
+
+      return `
+        <section class="card">
+          <h2 class="section-title">每週體重紀錄</h2>
+          <form id="spa-weight-form">
+            <div class="field">
+              <label for="wt-date">日期</label>
+              <input type="date" id="wt-date" value="${getTodayStr()}" required />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="wt-value">體重 (kg)</label>
+                <span class="auto-badge">${lastHint}</span>
+              </div>
+              <input type="number" step="0.1" inputmode="decimal" id="wt-value" value="${lastWeight ? escapeHtml(lastWeight.weight) : ""}" placeholder="如 86.8" required />
+            </div>
+
+            <div class="field">
+              <label for="wt-note">備註</label>
+              <input type="text" id="wt-note" placeholder="如：週一晨間空腹" />
+            </div>
+
+            <button type="submit" class="btn-submit">儲存體重紀錄</button>
+            <p id="wt-feedback" class="feedback"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">近期體重變化</h2>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>體重</th>
+                  <th>與上次變化</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${buildWeightTableRows(12)}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
     function renderCardioView() {
       return `
         <section class="card">
-          <h2 class="section-title">體重與有氧輸入</h2>
+          <h2 class="section-title">有氧紀錄輸入</h2>
           <form id="spa-cardio-form">
             <div class="field">
               <label for="c-date">日期</label>
@@ -795,17 +926,18 @@
             </div>
 
             <div class="field">
-              <label for="c-type">紀錄項目</label>
+              <label for="c-type">有氧項目</label>
               <select id="c-type">
-                <option value="晨間空腹體重">晨間空腹體重 (kg)</option>
                 <option value="單車衝刺有氧">單車衝刺有氧 (km)</option>
                 <option value="單車耐力騎乘">單車耐力騎乘 (km)</option>
+                <option value="跑步">跑步 (km)</option>
+                <option value="其他有氧">其他有氧</option>
               </select>
             </div>
 
             <div class="field">
-              <label for="c-value">數值（kg 或 km）</label>
-              <input type="number" step="0.01" id="c-value" placeholder="如 86.8 或 20.03" required />
+              <label for="c-value">距離／數值 (km)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="c-value" placeholder="如 20.03" required />
             </div>
 
             <div class="field">
@@ -815,10 +947,10 @@
 
             <div class="field">
               <label for="c-note">備註</label>
-              <input type="text" id="c-note" placeholder="如：週一空腹未穿衣、16°C" />
+              <input type="text" id="c-note" placeholder="如：16°C、Garmin / Strava 同步" />
             </div>
 
-            <button type="submit" class="btn-submit">加入體重／有氧紀錄</button>
+            <button type="submit" class="btn-submit">儲存有氧紀錄</button>
             <p id="c-feedback" class="feedback"></p>
           </form>
         </section>
@@ -832,13 +964,13 @@
             const volText = !isNaN(vol) ? `${vol.toLocaleString()} kg` : "-";
             return `
               <tr>
-                <td>${w.date}</td>
-                <td>${w.split}</td>
-                <td>${w.exercise}</td>
-                <td>${w.weight} kg</td>
-                <td>${w.reps} × ${w.sets}</td>
+                <td>${escapeHtml(w.date)}</td>
+                <td>${escapeHtml(w.split)}</td>
+                <td>${escapeHtml(w.exercise)}</td>
+                <td>${escapeHtml(w.weight)} kg</td>
+                <td>${escapeHtml(w.reps)} × ${escapeHtml(w.sets)}</td>
                 <td>${volText}</td>
-                <td>${w.note || ""}</td>
+                <td>${escapeHtml(w.note || "")}</td>
               </tr>
             `;
           }).join("")
@@ -847,53 +979,87 @@
       const cardioRows = spaState.cardio.length
         ? spaState.cardio.map(c => `
             <tr>
-              <td>${c.date}</td>
-              <td>${c.type}</td>
-              <td>${c.value}</td>
-              <td>${c.detail || "-"}</td>
-              <td>${c.note || ""}</td>
+              <td>${escapeHtml(c.date)}</td>
+              <td>${escapeHtml(c.type)}</td>
+              <td>${escapeHtml(c.value)}</td>
+              <td>${escapeHtml(c.detail || "-")}</td>
+              <td>${escapeHtml(c.note || "")}</td>
             </tr>
           `).join("")
-        : `<tr><td colspan="5" class="empty-hint">尚無新增的體重或有氧紀錄</td></tr>`;
+        : `<tr><td colspan="5" class="empty-hint">尚無新增的有氧紀錄</td></tr>`;
+
+      const showWorkout = historyFilter === "all" || historyFilter === "workout";
+      const showWeight = historyFilter === "all" || historyFilter === "weight";
+      const showCardio = historyFilter === "all" || historyFilter === "cardio";
 
       return `
-        <section class="card">
-          <h2 class="section-title">重訓紀錄明細</h2>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>日期時間</th>
-                  <th>課表</th>
-                  <th>動作</th>
-                  <th>重量</th>
-                  <th>次×組</th>
-                  <th>單項總量</th>
-                  <th>備註</th>
-                </tr>
-              </thead>
-              <tbody>${workoutRows}</tbody>
-            </table>
-          </div>
-        </section>
+        <div class="filter-bar" id="history-filter-bar">
+          <button type="button" class="filter-pill ${historyFilter === "all" ? "active" : ""}" data-filter="all">全部</button>
+          <button type="button" class="filter-pill ${historyFilter === "workout" ? "active" : ""}" data-filter="workout">重訓 (${spaState.workouts.length})</button>
+          <button type="button" class="filter-pill ${historyFilter === "weight" ? "active" : ""}" data-filter="weight">體重 (${spaState.weights.length})</button>
+          <button type="button" class="filter-pill ${historyFilter === "cardio" ? "active" : ""}" data-filter="cardio">有氧 (${spaState.cardio.length})</button>
+        </div>
 
-        <section class="card">
-          <h2 class="section-title">體重與有氧明細</h2>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>日期</th>
-                  <th>類型</th>
-                  <th>數值</th>
-                  <th>時間／強度</th>
-                  <th>備註</th>
-                </tr>
-              </thead>
-              <tbody>${cardioRows}</tbody>
-            </table>
-          </div>
-        </section>
+        ${showWorkout ? `
+          <section class="card">
+            <h2 class="section-title">重訓紀錄明細</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>日期時間</th>
+                    <th>課表</th>
+                    <th>動作</th>
+                    <th>重量</th>
+                    <th>次×組</th>
+                    <th>單項總量</th>
+                    <th>備註</th>
+                  </tr>
+                </thead>
+                <tbody>${workoutRows}</tbody>
+              </table>
+            </div>
+          </section>
+        ` : ""}
+
+        ${showWeight ? `
+          <section class="card">
+            <h2 class="section-title">體重紀錄明細</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th>體重</th>
+                    <th>與上次變化</th>
+                    <th>備註</th>
+                  </tr>
+                </thead>
+                <tbody>${buildWeightTableRows()}</tbody>
+              </table>
+            </div>
+          </section>
+        ` : ""}
+
+        ${showCardio ? `
+          <section class="card">
+            <h2 class="section-title">有氧紀錄明細</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th>類型</th>
+                    <th>距離／數值</th>
+                    <th>時間／強度</th>
+                    <th>備註</th>
+                  </tr>
+                </thead>
+                <tbody>${cardioRows}</tbody>
+              </table>
+            </div>
+          </section>
+        ` : ""}
       `;
     }
 
@@ -1047,6 +1213,43 @@
         });
       }
 
+      if (route === "/weight") {
+        const formEl = document.querySelector("#spa-weight-form");
+        const weightInput = document.querySelector("#wt-value");
+        const feedbackEl = document.querySelector("#wt-feedback");
+
+        weightInput.addEventListener("focus", () => weightInput.select());
+
+        formEl.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const submitBtn = formEl.querySelector(".btn-submit");
+          const record = {
+            date: document.querySelector("#wt-date").value,
+            weight: weightInput.value.trim(),
+            note: document.querySelector("#wt-note").value.trim()
+          };
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = "同步儲存中...";
+          spaState.weights.unshift(record);
+          persistState();
+
+          const syncRes = await syncAdapter.saveWeight(record);
+          navigate();
+
+          const nextFeedback = document.querySelector("#wt-feedback");
+          if (nextFeedback) {
+            if (syncRes.ok) {
+              nextFeedback.textContent = `已同步至雲端：${record.date} 體重 ${record.weight} kg`;
+            } else if (syncRes.skipped) {
+              nextFeedback.textContent = `已暫存於本機：${record.date} 體重 ${record.weight} kg`;
+            } else {
+              nextFeedback.textContent = `本機已存，但雲端同步失敗：${syncRes.error}`;
+            }
+          }
+        });
+      }
+
       if (route === "/cardio") {
         const formEl = document.querySelector("#spa-cardio-form");
         const feedbackEl = document.querySelector("#c-feedback");
@@ -1069,7 +1272,7 @@
 
           const syncRes = await syncAdapter.saveCardio(record);
           submitBtn.disabled = false;
-          submitBtn.textContent = "加入體重／有氧紀錄";
+          submitBtn.textContent = "儲存有氧紀錄";
 
           if (syncRes.ok) {
             feedbackEl.textContent = `已同步至雲端：${record.type}（${record.value}）`;
@@ -1083,10 +1286,23 @@
           document.querySelector("#c-note").value = "";
         });
       }
+
+      if (route === "/history") {
+        const filterBar = document.querySelector("#history-filter-bar");
+        if (filterBar) {
+          filterBar.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-filter]");
+            if (!btn) return;
+            historyFilter = btn.dataset.filter;
+            navigate();
+          });
+        }
+      }
     }
 
     const ROUTES = {
       "/workout": renderWorkoutView,
+      "/weight": renderWeightView,
       "/cardio": renderCardioView,
       "/history": renderHistoryView
     };
