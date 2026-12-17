@@ -518,16 +518,24 @@
     }
 
     .btn-save-one {
-      padding: 8px 18px;
-      font-size: 0.9rem;
+      display: none;
+      width: 100%;
+      margin-top: 12px;
+      padding: 16px 24px;
+      min-height: 56px;
+      font-size: 1.15rem;
       font-weight: 700;
       color: var(--accent-bright);
       background-color: transparent;
-      border: 1px solid rgba(45, 212, 191, 0.55);
-      border-radius: 10px;
+      border: 1.5px solid rgba(45, 212, 191, 0.55);
+      border-radius: 12px;
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.15s ease;
+    }
+
+    .workout-batch-card {
+      display: none;
     }
 
     .btn-save-one:hover {
@@ -833,22 +841,36 @@
         padding: 14px;
       }
       .exercise-metrics {
-        grid-template-columns: 1fr auto 1fr;
-        gap: 8px 6px;
+        grid-template-columns: 1fr;
+        gap: 10px;
       }
-      .exercise-metrics .metric-weight {
-        grid-column: 1 / -1;
-      }
-      .exercise-metrics .sep-after-weight {
+      .exercise-metrics .metric-sep {
         display: none;
       }
+      .metric-cell {
+        padding: 12px 14px;
+      }
+      .metric-cell label {
+        font-size: 0.85rem;
+        margin-bottom: 8px;
+      }
       .metric-cell input {
-        font-size: 1.35rem;
+        font-size: 1.65rem;
+      }
+      .stepper-row {
+        gap: 12px;
       }
       .stepper-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 1.4rem;
+        width: 60px;
+        height: 60px;
+        border-radius: 14px;
+        font-size: 1.9rem;
+      }
+      .btn-save-one {
+        display: block;
+      }
+      .workout-batch-card {
+        display: block;
       }
     }
   </style>
@@ -1028,10 +1050,49 @@
       };
     }
 
+    function normalizeText(val) {
+      return String(val ?? "").replace(/\u3000/g, " ").trim();
+    }
+
+    function normalizeDateYMD(raw, fallbackYear = new Date().getFullYear()) {
+      const str = normalizeText(raw);
+      if (!str) return "";
+
+      // 匹配 YYYY-M-D 或 YYYY/M/D（後方可有時間）
+      const fullMatch = str.match(/^(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+      if (fullMatch) {
+        return `${fullMatch[1]}-${pad2(fullMatch[2])}-${pad2(fullMatch[3])}`;
+      }
+
+      // 匹配 M/D 或 M-D（例如試算表簡寫 12/17）
+      const shortMatch = str.match(/^(\d{1,2})[\/\-月](\d{1,2})(?:日)?(?:\s|$)/);
+      if (shortMatch) {
+        return `${fallbackYear}-${pad2(shortMatch[1])}-${pad2(shortMatch[2])}`;
+      }
+
+      // 嘗試解析 ISO 或其他 Date 格式
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        return getTodayStr(parsed);
+      }
+      return "";
+    }
+
+    function normalizeSplitName(raw) {
+      const s = normalizeText(raw);
+      if (s.includes("胸") || s.includes("肩") || s.includes("核心")) return "胸、肩、核心";
+      if (s.includes("背") || s.includes("腿")) return "背、腿";
+      return s;
+    }
+
+    function getWorkoutsOnDate(dateStr) {
+      const year = parseInt(dateStr.slice(0, 4), 10) || new Date().getFullYear();
+      return spaState.workouts.filter(item => normalizeDateYMD(item.date, year) === dateStr);
+    }
+
     function isExerciseLoggedOnDate(exerciseName, dateStr) {
-      return spaState.workouts.some(item =>
-        item.exercise === exerciseName && String(item.date || "").startsWith(dateStr)
-      );
+      const target = normalizeText(exerciseName);
+      return getWorkoutsOnDate(dateStr).some(item => normalizeText(item.exercise) === target);
     }
 
     // Google Apps Script 後端同步接口
@@ -1170,8 +1231,22 @@
 
       const exercises = SPLITS[activeSplit] || [];
       const targetDateStr = getTodayStr(activeDateObj);
-      const completedCount = exercises.filter(name => isExerciseLoggedOnDate(name, targetDateStr)).length;
-      const pct = exercises.length ? Math.round((completedCount / exercises.length) * 100) : 0;
+      const todayStr = getTodayStr(new Date());
+      const workoutsOnDate = getWorkoutsOnDate(targetDateStr);
+      const completedInSplit = exercises.filter(name => isExerciseLoggedOnDate(name, targetDateStr)).length;
+
+      let pct = 0;
+      if (targetDateStr < todayStr && workoutsOnDate.length > 0) {
+        // 歷史日期只要當天已有重訓紀錄，完成進度直接顯示 100%
+        pct = 100;
+      } else if (exercises.length > 0) {
+        const uniqueLoggedCount = new Set(
+          workoutsOnDate.map(item => normalizeText(item.exercise)).filter(Boolean)
+        ).size;
+        const effectiveDone = Math.max(completedInSplit, uniqueLoggedCount);
+        pct = Math.min(100, Math.round((effectiveDone / exercises.length) * 100));
+      }
+
       const progressColor = getProgressColor(pct);
 
       if (kpiVol) kpiVol.textContent = calcTotalVolume().toLocaleString();
@@ -1259,7 +1334,6 @@
                 <span class="exercise-name">${escapeHtml(name)}</span>
                 <span class="exercise-last-hint">${hintText}</span>
               </div>
-              <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "✓ 已完成" : "記錄"}</button>
             </div>
             <div class="exercise-metrics">
               <div class="metric-cell metric-weight" data-focus-input="ex-w-${idx}">
@@ -1285,6 +1359,7 @@
                 </div>
               </div>
             </div>
+            <button type="button" class="btn-save-one" data-action="save-one">${alreadyLoggedToday ? "✓ 已完成" : "記錄"}</button>
             <p class="exercise-volume-line ${volInfo.cls}">${volInfo.text}</p>
           </div>
         `;
@@ -1318,7 +1393,7 @@
             ${renderExerciseRows(activeSplit)}
           </div>
 
-          <section class="card">
+          <section class="card workout-batch-card">
             <div class="field">
               <label for="w-note">本次訓練備註（選填）</label>
               <input type="text" id="w-note" placeholder="如：狀態不錯、突破 PR..." />
@@ -1577,11 +1652,21 @@
           const picked = new Date(dateTimeEl.value);
           if (isNaN(picked.getTime())) return;
           activeDateObj = picked;
+          const pickedDateStr = getTodayStr(picked);
+          const workoutsOnPicked = getWorkoutsOnDate(pickedDateStr);
+          const recordedSplit = workoutsOnPicked.length ? normalizeSplitName(workoutsOnPicked[0].split) : "";
           const autoSplit = getDefaultSplitByDate(picked);
-          splitBadgeEl.textContent = autoSplit.badge;
-          if ([1, 2, 4, 5].includes(picked.getDay())) {
-            activeSplit = autoSplit.split;
+
+          if (recordedSplit && SPLITS[recordedSplit]) {
+            activeSplit = recordedSplit;
             splitEl.value = activeSplit;
+            splitBadgeEl.textContent = "依當日紀錄";
+          } else {
+            splitBadgeEl.textContent = autoSplit.badge;
+            if ([1, 2, 4, 5].includes(picked.getDay())) {
+              activeSplit = autoSplit.split;
+              splitEl.value = activeSplit;
+            }
           }
           listEl.innerHTML = renderExerciseRows(activeSplit);
           updateDashboardKpis();
